@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STOCK-IA · Validations et qualité des données</title>
+<!-- Wireframe STOCK-IA (équipe 04). Référence visuelle : couleurs/espacements de la charte ERP SGAMI v1. Données "XX" = placeholders à alimenter par l'API. -->
+<style>
+body{margin:0;background:#F6F6F6;font-family:Marianne,Arial,sans-serif;color:#161616;font-size:15px;line-height:1.55}
+a{color:#000091}a:hover{color:#1212FF}
+.card{background:#fff;border:1px solid #DDDDDD;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12.5px;color:#666666;font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+.chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.cnt{background:#EEEEEE;color:#666666;font-size:11px;border-radius:999px;padding:0 7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;font:500 14px Marianne,Arial,sans-serif;border:1px solid #000091;background:#fff;color:#000091;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.nav a{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 10px;border-radius:6px;text-decoration:none;color:#161616;font-size:14px}
+.fld{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid #929292;border-radius:6px 6px 0 0;font:14px Marianne,Arial,sans-serif;background:#EEEEEE;color:#161616;box-sizing:border-box;width:100%}
+.seg{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:none;font:500 13px Marianne,Arial,sans-serif;color:#666666;cursor:pointer}
+.tab{min-height:44px;padding:0 2px;margin-right:16px;border:0;background:none;font:500 14px Marianne,Arial,sans-serif;color:#666666;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:12px;color:#666666;font-weight:500;padding:9px 12px;background:#EEEEEE}
+.t td{padding:9px 12px;border-top:1px solid #DDDDDD;vertical-align:middle}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.ico{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:none;color:#161616;cursor:pointer}.ico:hover{background:#EEEEEE}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<header style="background: #fff; border-bottom: 1px solid #DDDDDD; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="width: 72px; height: 44px; border: 1px dashed #929292; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.2; color: #666666">Bloc marque<br>Header DSFR</div>
+<div style="border-left: 1px solid #DDDDDD; padding-left: 16px"><div style="font-weight: 700; font-size: 18px; line-height: 1.2">STOCK-IA</div><div style="font-size: 13px; color: #666666">SGAMI Sud · Approvisionnement mutualisé</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" class="ico" aria-label="Afficher ou masquer l'assistant" data-toggle-assistant aria-pressed="true" style="width: auto; padding: 0 12px; gap: 6px; border: 1px solid #000091; border-radius: 6px; font: 500 13px Marianne, Arial, sans-serif; color: #000091"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Assistant<kbd style="margin-left: 4px; padding: 1px 5px; border: 1px solid #929292; border-radius: 3px; font: 500 11px Marianne, Arial, sans-serif; color: #666666">Ctrl+I</kbd></button>
+<a href="Controle-sombre.html" aria-label="Thème clair (cliquer pour passer en sombre)" title="Thème clair · cliquer pour passer en sombre" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #DDDDDD; border-radius: 6px; color: #161616; text-decoration: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></a>
+<span class="chip" style="background: #E6EFFA; color: #0063CB">Données du 15/12/2026</span>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; flex: 1">
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 240px; background: #fff; border-right: 1px solid #DDDDDD; padding: 20px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<a href="Main.html">Tableau de bord</a>
+<a href="Cascade.html">Demande et cascade</a>
+<a href="Pilotage.html">Prévisions et dormants</a>
+<a href="Controle.html" style="background: #F5F5FE; color: #000091; font-weight: 700">Validations et qualité <span class="cnt">X</span></a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Validations et qualité des données</h1>
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #DDDDDD" role="tablist">
+<button class="tab" role="tab" style="color: #000091; font-weight: 700; box-shadow: inset 0 -2px 0 #000091">Propositions en attente (X)</button>
+<button class="tab" role="tab">Journal des validations</button>
+<button class="tab" role="tab">Réceptions</button>
+<button class="tab" role="tab">Rapport qualité</button>
+</div>
+<section class="card" style="padding: 0">
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 760px">
+<thead><tr><th scope="col" style="width: 9%">Type</th><th scope="col" style="width: 12%">Référence</th><th scope="col" style="width: 5%">Qté</th><th scope="col" style="width: 15%">Source → cible</th><th scope="col" style="width: 9%">Coût</th><th scope="col" style="width: 10%">Origine</th><th scope="col" style="width: 10%">Statut</th><th scope="col" style="width: 30%">Décision</th></tr></thead>
+<tbody>
+<tr><td>Transfert</td><td class="mono">PLQ-207-EQ</td><td>4</td><td>MAG_03 → MAG_01</td><td>8,20 €</td><td>Cascade N2</td><td><span class="chip" style="background: #E6EFFA; color: #0063CB">Proposée</span></td><td><div style="display: flex; gap: 6px"><button class="btn" style="padding: 0 10px; font-size: 12px; background: #000091; color: #fff">Valider</button><button class="btn" style="padding: 0 10px; font-size: 12px">Modifier</button><button class="btn" style="padding: 0 10px; font-size: 12px; border-color: #CE0500; color: #CE0500">Refuser</button></div></td></tr>
+<tr><td>Achat</td><td class="mono">XXXX-XXX</td><td>XX</td><td>FOUR_0X → MAG_02</td><td>XXX,XX €</td><td>Alerte critique</td><td><span class="chip" style="background: #E6EFFA; color: #0063CB">Proposée</span></td><td><div style="display: flex; gap: 6px"><button class="btn" style="padding: 0 10px; font-size: 12px; background: #000091; color: #fff">Valider</button><button class="btn" style="padding: 0 10px; font-size: 12px">Modifier</button><button class="btn" style="padding: 0 10px; font-size: 12px; border-color: #CE0500; color: #CE0500">Refuser</button></div></td></tr>
+<tr><td>Transfert</td><td class="mono">XXXX-XXX</td><td>XX</td><td>MAG_01 → MAG_02</td><td>X,XX €</td><td>Dormant</td><td><span class="chip" style="background: #E8F1EC; color: #18753C">Validée</span></td><td style="font-size: 12px; color: #666666">par [utilisateur] · JJ/MM HH:MM</td></tr>
+<tr><td>Achat</td><td class="mono">XXXX-XXX</td><td>XX</td><td>FOUR_0X → MAG_03</td><td>XX,XX €</td><td>Cascade N3</td><td><span class="chip" style="background: #FAE6E6; color: #CE0500">Refusée</span></td><td style="font-size: 12px; color: #666666">par [utilisateur] · JJ/MM HH:MM</td></tr>
+</tbody>
+</table>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid #DDDDDD; font-size: 12px; color: #666666">Aucune commande ni aucun ordre de transfert n'est émis sans une ligne « validée ». Chaque décision est journalisée : qui, quand, quoi.</div>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+<section class="card" style="flex: 1 1 340px">
+<h2 style="margin: 0; font-size: 16px">Double réception · commande XXXX</h2>
+<p style="margin: 6px 0 14px; font-size: 13px; color: #666666">La réception n'est confirmée qu'une fois les deux contrôles faits.</p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label style="display: flex; gap: 10px; align-items: center; min-height: 44px; border: 1px solid #DDDDDD; border-radius: 6px; padding: 0 12px; font-size: 14px"><input type="checkbox" checked style="width: 18px; height: 18px">Contrôle physique de la palette constaté</label>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 44px; border: 1px solid #DDDDDD; border-radius: 6px; padding: 0 12px; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px">Ligne de commande rapprochée (XX / XX articles)</label>
+</div>
+<button class="btn" style="margin-top: 14px; min-height: 44px; border-color: #DDDDDD; color: #929292" disabled>Confirmer la réception</button>
+</section>
+<section class="card" style="flex: 2 1 520px; padding: 0">
+<div style="padding: 16px 20px; border-bottom: 1px solid #DDDDDD; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 style="margin: 0; font-size: 16px">Rapport qualité des données (aperçu)</h2>
+<span class="chip" style="background: #F7ECE6; color: #B34000">XX anomalies · XX lignes</span>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 620px">
+<thead><tr><th scope="col" style="width: 20%">Famille</th><th scope="col" style="width: 22%">Fichier · ligne</th><th scope="col" style="width: 30%">Traitement</th><th scope="col" style="width: 28%">Impact</th></tr></thead>
+<tbody>
+<tr><td><span class="chip" style="background: #FAE6E6; color: #CE0500">Stock négatif</span></td><td class="mono">stocks_magasins · l.XX</td><td>Exclue des calculs de couverture</td><td>X alertes non calculables</td></tr>
+<tr><td><span class="chip" style="background: #EEEEEE; color: #666666">Libellé hétérogène</span></td><td class="mono">stocks_magasins · l.XX</td><td>« Plaq. AV » → Jeu plaquettes frein avant</td><td>XX lignes regroupées</td></tr>
+<tr><td><span class="chip" style="background: #EEEEEE; color: #666666">Doublon</span></td><td class="mono">catalogue_four · l.XX</td><td>Regroupé, justification affichée</td><td>X offres fusionnées</td></tr>
+<tr><td><span class="chip" style="background: #F7ECE6; color: #B34000">Orpheline</span></td><td class="mono">mouvements · l.XX</td><td>Exclue de la cascade, mentionnée</td><td>X références</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+<aside id="assistant-panel" aria-label="Assistant STOCK-IA" style="flex: 1 1 340px; max-width: 380px; min-width: 0; background: #fff; border-left: 1px solid #DDDDDD; box-sizing: border-box">
+<div style="position: sticky; top: 0; height: calc(100vh - 65px); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; border-bottom: 1px solid #DDDDDD">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #3A3A3A">ASSISTANT STOCK-IA</span>
+<div style="display: flex">
+<button type="button" class="ico" aria-label="Nouvelle conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ico" aria-label="Historique des conversations"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>
+<button type="button" class="ico" aria-label="Fermer l'assistant" data-toggle-assistant><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="text-align: center; color: #666666; font-size: 14px; padding: 24px 8px 8px">Posez une question sur les validations, les réceptions ou la qualité des données.</div><div style="display: flex; flex-direction: column; gap: 8px"><button type="button" style="min-height: 40px; text-align: left; padding: 8px 12px; border: 1px solid #DDDDDD; border-radius: 6px; background: #fff; font: 13px Marianne, Arial, sans-serif; color: #161616; cursor: pointer">Résume les anomalies qui bloquent des calculs</button><button type="button" style="min-height: 40px; text-align: left; padding: 8px 12px; border: 1px solid #DDDDDD; border-radius: 6px; background: #fff; font: 13px Marianne, Arial, sans-serif; color: #161616; cursor: pointer">Quelles propositions attendent depuis plus de 2 jours ?</button><button type="button" style="min-height: 40px; text-align: left; padding: 8px 12px; border: 1px solid #DDDDDD; border-radius: 6px; background: #fff; font: 13px Marianne, Arial, sans-serif; color: #161616; cursor: pointer">Combien de lignes ont été exclues de la cascade ?</button></div>
+</div>
+<div style="padding: 12px 16px 16px; border-top: 1px solid #DDDDDD">
+<div style="border: 1px solid #929292; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px">
+<div><span style="display: inline-block; padding: 2px 8px; border-radius: 6px; background: #F5F5FE; color: #000091; font-size: 12px; font-weight: 700">@ Propositions en attente</span></div>
+<label for="assistant-q" style="position: absolute; left: -9999px">Votre question</label>
+<textarea id="assistant-q" rows="2" placeholder="Posez une question en français courant…" style="border: 0; resize: none; font: 14px Marianne, Arial, sans-serif; outline: none; padding: 4px 0"></textarea>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 12px; color: #666666">Lecture seule · aucune action exécutée</span>
+<button type="button" class="ico" aria-label="Envoyer la question" style="background: #000091; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+<script>
+// Maquette : ouvre/ferme le panneau assistant (comportement à reproduire en React)
+document.querySelectorAll('[data-toggle-assistant]').forEach(function(b){b.addEventListener('click',function(){
+  var p=document.getElementById('assistant-panel'); if(!p) return; p.hidden=!p.hidden; b.setAttribute('aria-pressed',String(!p.hidden));});});
+</script>
+</body>
+</html>

@@ -1,0 +1,422 @@
+import { Badge, Button, Card, DataTable, ValidationDialog, type Column } from "./index";
+import type {
+  BonDeCommande,
+  Equivalence,
+  Niveau,
+  OffreFournisseur,
+  ReponseCascade,
+} from "../domain/types";
+import {
+  estNonCalculable,
+  formatDate,
+  formatEuro,
+  formatJours,
+  formatNombre,
+} from "../domain/format";
+
+/** Résultat de la cascade (wireframe Cascade) : équivalences résolues,
+ *  3 cartes de niveaux, recommandation avec calcul et sources, classement N3.
+ *  Affiche ce que l'API renvoie, y compris les valeurs « non calculable : … ». */
+export function CascadeResult({
+  reponse,
+  onValider,
+  onModifier,
+  onRefuser,
+  statut,
+  bonDeCommande,
+  enCours,
+}: {
+  reponse: ReponseCascade;
+  onValider: () => void;
+  onModifier: (quantite: number, commentaire?: string) => void;
+  onRefuser: () => void;
+  statut: string;
+  bonDeCommande?: BonDeCommande | null;
+  enCours?: boolean;
+}) {
+  return (
+    <>
+      <BlocEquivalences
+        equivalences={reponse.equivalences}
+        libelle={reponse.libelleSources?.equivalences}
+      />
+      <div className="niveauxGrid">
+        {reponse.niveaux.map((n) => (
+          <CarteNiveau key={n.niveau} niveau={n} />
+        ))}
+      </div>
+      <CarteRecommandation
+        reponse={reponse}
+        onValider={onValider}
+        onModifier={onModifier}
+        onRefuser={onRefuser}
+        statut={statut}
+        enCours={enCours}
+      />
+      {bonDeCommande && <CarteBonDeCommande bon={bonDeCommande} />}
+      <ClassementOffres
+        reponse={reponse}
+        statut={statut}
+        libelleSource={reponse.libelleSources?.catalogueFournisseurs}
+      />
+    </>
+  );
+}
+
+function BlocEquivalences({
+  equivalences,
+  libelle,
+}: {
+  equivalences: Equivalence[];
+  libelle?: string;
+}) {
+  return (
+    <Card
+      title="Équivalences résolues"
+      headerRight={
+        libelle ? (
+          <span className="muted" style={{ fontSize: "var(--fs-caption)" }}>
+            {libelle}
+          </span>
+        ) : undefined
+      }
+    >
+      <div className="row">
+        {equivalences.map((eq) => (
+          <div key={eq.reference} className="equivBox">
+            <div className="row" style={{ gap: "var(--space-2)" }}>
+              <span className="mono" style={{ fontWeight: 500 }}>
+                {eq.reference}
+              </span>
+              <Badge tone="neutral">{eq.typeFabricant === "OEM" ? "OEM" : "Équipementier"}</Badge>
+            </div>
+            <div className="muted" style={{ marginTop: "var(--space-1)" }}>
+              {eq.role === "demandee"
+                ? "Référence demandée"
+                : `${eq.libelle} · ${
+                    estNonCalculable(eq.vehiculesCommuns as number | string | undefined)
+                      ? String(eq.vehiculesCommuns)
+                      : `${formatNombre(eq.vehiculesCommuns)} véhicules communs`
+                  }`}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function CarteNiveau({ niveau }: { niveau: Niveau }) {
+  const retenu = niveau.resultat === "couvert";
+
+  return (
+    <Card className={"niveauCard" + (retenu ? " isRetenu" : "")}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="lblNiveau">Niveau {niveau.niveau} · {libelleNiveau(niveau.niveau)}</span>
+        {retenu && <Badge tone="primary">Retenu</Badge>}
+      </div>
+      <div className="niveauTitre">{titreNiveau(niveau)}</div>
+      <p className="muted" style={{ margin: "6px 0 0", fontSize: "var(--fs-table)" }}>
+        {niveau.detail ?? detailNiveau(niveau)}
+      </p>
+      {niveau.niveau === 1 && niveau.quantiteDisponible !== undefined && (
+        <div className="mono muted" style={{ marginTop: 10 }}>
+          stockDisponible = physique − réservé = {formatNombre(niveau.quantiteDisponible)}
+        </div>
+      )}
+      {niveau.niveau === 2 && niveau.couvertureApresCessionJours !== undefined && (
+        <div className="mono muted" style={{ marginTop: 10 }}>
+          couverture après cession = {formatJours(niveau.couvertureApresCessionJours)}
+        </div>
+      )}
+      {niveau.niveau === 3 && (
+        <a href="#niveau3" style={{ display: "inline-block", marginTop: 10, fontSize: "var(--fs-table)", fontWeight: 600 }}>
+          Voir le classement
+        </a>
+      )}
+    </Card>
+  );
+}
+
+function libelleNiveau(n: 1 | 2 | 3) {
+  return n === 1 ? "Stock local" : n === 2 ? "Autres magasins" : "Fournisseurs";
+}
+
+function titreNiveau(niveau: Niveau) {
+  if (niveau.niveau === 2 && niveau.resultat === "couvert" && niveau.magasinCedant) {
+    return `Couvert par ${niveau.magasinCedant}`;
+  }
+  switch (niveau.resultat) {
+    case "couvert":
+      return "Couvert";
+    case "couvert_partiellement":
+      return "Non couvert";
+    case "non_couvert":
+      return "Non couvert";
+    default:
+      return "Non évalué";
+  }
+}
+
+function detailNiveau(niveau: Niveau) {
+  if (
+    niveau.niveau === 3 &&
+    niveau.resultat === "non_evaluable" &&
+    niveau.meilleureOffreEuro !== undefined
+  ) {
+    return `Besoin couvert en interne. Meilleure offre affichée pour comparaison : ${formatEuro(niveau.meilleureOffreEuro)}.`;
+  }
+  return "";
+}
+
+const COLONNES_OFFRES: ReadonlyArray<Column<OffreFournisseur>> = [
+  { id: "rang", header: "Rang", width: "6%", cell: (o) => o.rang, numeric: true },
+  { id: "fournisseur", header: "Fournisseur", width: "12%", cell: (o) => o.fournisseur },
+  { id: "reference", header: "Référence", width: "14%", cell: (o) => <span className="mono">{o.reference}</span> },
+  { id: "pu", header: "Prix unit. HT", width: "11%", cell: (o) => formatEuro(o.prixUnitaireHT), numeric: true },
+  {
+    id: "qmin",
+    header: "Qté min.",
+    width: "9%",
+    cell: (o) => (
+      <span className="row" style={{ justifyContent: "flex-end", gap: "var(--space-1)" }}>
+        {formatNombre(o.quantiteMin)}
+        {o.quantiteMinAppliquee && <Badge tone="warning">min. appliqué</Badge>}
+      </span>
+    ),
+    numeric: true,
+  },
+  { id: "total", header: "Prix total HT", width: "12%", cell: (o) => formatEuro(o.prixTotalHT), numeric: true },
+  { id: "delai", header: "Délai", width: "9%", cell: (o) => formatJours(o.delaiJours), numeric: true },
+  {
+    id: "dispo",
+    header: "Dispo",
+    width: "9%",
+    cell: (o) => (o.disposeImmediatement ? "Oui" : "Non"),
+  },
+  {
+    id: "note",
+    header: "Note /100 (prix · délai · dispo)",
+    width: "18%",
+    cell: (o) => (
+      <span>
+        <strong>{formatNombre(o.note)}</strong>{" "}
+        <span className="muted">({o.noteDetail ?? "—"})</span>
+      </span>
+    ),
+    numeric: true,
+  },
+];
+
+/** Proposition de commande F8 : l'offre retenue (rang 1) telle que renvoyée par
+ *  l'API, avec sa traçabilité. Aucun calcul : valeurs affichées, mises en CSV. */
+const LIBELLE_STATUT: Record<string, string> = { proposee: "Proposée", validee: "Validée", refusee: "Refusée" };
+
+function exporterPropositionCsv(reponse: ReponseCascade, statut: string) {
+  const offre = [...reponse.classementFournisseurs].sort((a, b) => a.rang - b.rang)[0];
+  if (!offre) return;
+  const lignes = [
+    ["Article", "Fournisseur", "Quantité demandée", "Quantité min. fournisseur", "Minimum appliqué",
+      "Prix unitaire HT", "Prix total HT", "Délai", "Disponibilité immédiate", "Note /100",
+      "Détail de la note", "Magasin destinataire", "Date des données", "Sources", "Calcul", "Statut"],
+    [offre.reference, offre.fournisseur, String(reponse.demande.quantite), String(offre.quantiteMin),
+      offre.quantiteMinAppliquee ? "Oui" : "Non", formatEuro(offre.prixUnitaireHT), formatEuro(offre.prixTotalHT),
+      formatJours(offre.delaiJours), offre.disposeImmediatement ? "Oui" : "Non", formatNombre(offre.note),
+      offre.noteDetail ?? "", reponse.demande.magasin, formatDate(reponse.dateDonnees),
+      reponse.sources.map((s) => `${s.fichier} l.${s.lignes.join(", ")}`).join(" · "),
+      reponse.calculs.join(" · "), LIBELLE_STATUT[statut] ?? statut],
+  ];
+  telechargerCsv(`proposition-commande-${offre.reference}-${reponse.demande.magasin}.csv`, lignes);
+}
+
+function telechargerCsv(nomFichier: string, lignes: string[][]) {
+  // « ; » et BOM UTF-8 : ouverture directe dans Excel en français.
+  const csv = "\uFEFF" + lignes.map((l) => l.map((v) => `"${v.replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomFichier;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function ClassementOffres({
+  reponse,
+  statut,
+  libelleSource,
+}: {
+  reponse: ReponseCascade;
+  statut: string;
+  libelleSource?: string;
+}) {
+  const offres = reponse.classementFournisseurs;
+  return (
+    <Card
+      padding0
+      id="niveau3"
+      title="Niveau 3 · Classement des offres fournisseurs"
+      subtitle="Note /100 = 60 % prix total + 30 % délai + 10 % dispo immédiate"
+    >
+      <DataTable
+        columns={COLONNES_OFFRES}
+        rows={offres}
+        rowKey={(o, i) => `${o.fournisseur}-${o.reference}-${i}`}
+        minWidth="740px"
+        footer={
+          <>
+            <span>{libelleSource}</span>
+            <Button onClick={() => exporterPropositionCsv(reponse, statut)} disabled={offres.length === 0}>
+              Générer la proposition de commande (CSV)
+            </Button>
+          </>
+        }
+      />
+    </Card>
+  );
+}
+
+function CarteRecommandation({
+  reponse,
+  onValider,
+  onModifier,
+  onRefuser,
+  statut,
+  enCours,
+}: {
+  reponse: ReponseCascade;
+  onValider: () => void;
+  onModifier: (quantite: number, commentaire?: string) => void;
+  onRefuser: () => void;
+  statut: string;
+  enCours?: boolean;
+}) {
+  const { recommandation: rec, niveaux } = reponse;
+  const n2 = niveaux.find((n) => n.niveau === 2);
+  const libelle =
+    rec.source === "TRANSFERT" && rec.magasinCedant
+      ? `Recommandation : transfert ${rec.magasinCedant} → ${reponse.demande.magasin}`
+      : rec.source === "ACHAT_FOURNISSEUR" && rec.fournisseur
+        ? `Recommandation : achat chez ${rec.fournisseur}`
+        : "Recommandation : prise sur stock local";
+
+  return (
+    <Card
+      title={libelle}
+      headerRight={
+        <Badge tone={statut === "proposee" ? "info" : statut === "validee" ? "success" : "error"}>
+          {statut === "proposee" ? "Proposée" : statut === "validee" ? "Validée" : "Refusée"}
+        </Badge>
+      }
+    >
+      <div className="kpiRow">
+        <div className="kpiMini">
+          <div className="lbl">Quantité</div>
+          <div className="valeurG">{formatNombre(rec.quantite)}</div>
+        </div>
+        <div className="kpiMini">
+          <div className="lbl">{rec.source === "TRANSFERT" ? "Coût transfert" : "Coût total HT"}</div>
+          <div className="valeurG">{formatEuro(rec.coutTotalEuros)}</div>
+        </div>
+        <div className="kpiMini">
+          <div className="lbl">Délai</div>
+          <div className="valeurG">{formatJours(rec.delaiJours)}</div>
+        </div>
+        <div className="kpiMini">
+          <div className="lbl">Économie vs achat</div>
+          <div className="valeurG valeurG-success">
+            {estNonCalculable(n2?.economieEuros)
+              ? String(n2?.economieEuros)
+              : formatEuro(n2?.economieEuros)}
+          </div>
+        </div>
+      </div>
+
+      {n2?.couvertureApresCessionJours !== undefined && n2.magasinCedant && (
+        <div className="inset inset-success" style={{ marginTop: "var(--space-3)" }}>
+          ✓ {n2.magasinCedant} conserve une couverture de{" "}
+          {formatJours(n2.couvertureApresCessionJours)} après cession, supérieure à
+          son délai de réapprovisionnement de 21 jours.
+        </div>
+      )}
+
+      <details className="details" open>
+        <summary style={{ fontWeight: 600, fontSize: "14px", cursor: "pointer" }}>
+          Calcul et sources
+        </summary>
+        <div className="row top" style={{ gap: "var(--space-6)", marginTop: 10 }}>
+          <ol className="mono calculList">
+            {reponse.calculs.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ol>
+          <ul className="srcList">
+            {reponse.sources.map((s, i) => (
+              <li key={i}>
+                {s.fichier}
+                {s.lignes.length > 0 && ` · l. ${s.lignes.join(", ")}`}
+              </li>
+            ))}
+            {reponse.parametres?.map((p, i) => (
+              <li key={`p-${i}`}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      </details>
+
+      <div className="row" style={{ marginTop: "var(--space-4)" }}>
+        <ValidationDialog
+          recommandation={rec}
+          statut={statut}
+          onValider={onValider}
+          onModifierValider={onModifier}
+          onRefuser={onRefuser}
+          enCours={enCours}
+        />
+      </div>
+    </Card>
+  );
+}
+
+/** Bon de commande structuré renvoyé par l'API après validation d'un achat (scénario 2). */
+function CarteBonDeCommande({ bon }: { bon: BonDeCommande }) {
+  const champs: [string, string][] = [
+    ["Article", bon.reference],
+    ["Désignation", bon.designationNormalisee],
+    ["Quantité commandée", `${formatNombre(bon.quantite)}${bon.quantiteMinAppliquee ? " (minimum fournisseur appliqué)" : ""}`],
+    ["Fournisseur", bon.fournisseur],
+    ["Magasin destinataire", bon.magasin],
+    ["Prix unitaire HT", formatEuro(bon.prixUnitaireHT)],
+    ["Prix total HT", formatEuro(bon.prixTotalHT)],
+    ["Délai", formatJours(bon.delaiJours)],
+    ["Note fournisseur /100", `${formatNombre(bon.note)} (${bon.noteDetail})`],
+    ["Date des données", formatDate(bon.dateDonnees)],
+    ["Statut", LIBELLE_STATUT[bon.statut] ?? bon.statut],
+  ];
+  return (
+    <Card
+      className="apparition"
+      title="Bon de commande"
+      headerRight={
+        <Button
+          onClick={() =>
+            telechargerCsv(`bon-commande-${bon.reference}-${bon.magasin}.csv`, [
+              champs.map(([libelle]) => libelle),
+              champs.map(([, valeur]) => valeur),
+            ])
+          }
+        >
+          Exporter (CSV)
+        </Button>
+      }
+    >
+      <dl className="bonCommande">
+        {champs.map(([libelle, valeur]) => (
+          <div key={libelle}>
+            <dt className="muted">{libelle}</dt>
+            <dd>{valeur}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}

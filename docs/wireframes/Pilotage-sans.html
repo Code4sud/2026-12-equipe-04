@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STOCK-IA · Sans assistant · Prévisions, dormants et assistant</title>
+<!-- Wireframe STOCK-IA (équipe 04). Référence visuelle : couleurs/espacements de la charte ERP SGAMI v1. Données "XX" = placeholders à alimenter par l'API. -->
+<style>
+body{margin:0;background:#F6F6F6;font-family:Marianne,Arial,sans-serif;color:#161616;font-size:15px;line-height:1.55}
+a{color:#000091}a:hover{color:#1212FF}
+.card{background:#fff;border:1px solid #DDDDDD;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12.5px;color:#666666;font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+.chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.cnt{background:#EEEEEE;color:#666666;font-size:11px;border-radius:999px;padding:0 7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;font:500 14px Marianne,Arial,sans-serif;border:1px solid #000091;background:#fff;color:#000091;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.nav a{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 10px;border-radius:6px;text-decoration:none;color:#161616;font-size:14px}
+.fld{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid #929292;border-radius:6px 6px 0 0;font:14px Marianne,Arial,sans-serif;background:#EEEEEE;color:#161616;box-sizing:border-box;width:100%}
+.seg{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:none;font:500 13px Marianne,Arial,sans-serif;color:#666666;cursor:pointer}
+.tab{min-height:44px;padding:0 2px;margin-right:16px;border:0;background:none;font:500 14px Marianne,Arial,sans-serif;color:#666666;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:12px;color:#666666;font-weight:500;padding:9px 12px;background:#EEEEEE}
+.t td{padding:9px 12px;border-top:1px solid #DDDDDD;vertical-align:middle}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.ico{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:none;color:#161616;cursor:pointer}.ico:hover{background:#EEEEEE}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<header style="background: #fff; border-bottom: 1px solid #DDDDDD; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="width: 72px; height: 44px; border: 1px dashed #929292; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.2; color: #666666">Bloc marque<br>Header DSFR</div>
+<div style="border-left: 1px solid #DDDDDD; padding-left: 16px"><div style="font-weight: 700; font-size: 18px; line-height: 1.2">STOCK-IA</div><div style="font-size: 13px; color: #666666">SGAMI Sud · Approvisionnement mutualisé</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #666666">Périmètre
+<select style="min-height: 40px; padding: 0 10px; border: 0; border-bottom: 2px solid #929292; border-radius: 6px 6px 0 0; font: 14px Marianne, Arial, sans-serif; background: #EEEEEE; color: #161616"><option>MAG_01</option><option>Tous les magasins</option></select></label>
+<button type="button" class="ico" aria-label="Afficher ou masquer l'assistant" data-toggle-assistant aria-pressed="false" style="width: auto; padding: 0 12px; gap: 6px; border: 1px solid #000091; border-radius: 6px; font: 500 13px Marianne, Arial, sans-serif; color: #000091"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Assistant<kbd style="margin-left: 4px; padding: 1px 5px; border: 1px solid #929292; border-radius: 3px; font: 500 11px Marianne, Arial, sans-serif; color: #666666">Ctrl+I</kbd></button>
+<a href="Pilotage-sans-sombre.html" aria-label="Thème clair (cliquer pour passer en sombre)" title="Thème clair · cliquer pour passer en sombre" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #DDDDDD; border-radius: 6px; color: #161616; text-decoration: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></a>
+<span class="chip" style="background: #E6EFFA; color: #0063CB">Données du 15/12/2026</span>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; flex: 1">
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 240px; background: #fff; border-right: 1px solid #DDDDDD; padding: 20px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<a href="Main.html">Tableau de bord</a>
+<a href="Cascade.html">Demande et cascade</a>
+<a href="Pilotage.html" style="background: #F5F5FE; color: #000091; font-weight: 700">Prévisions et dormants</a>
+<a href="Controle.html">Validations et qualité <span class="cnt">X</span></a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+<div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Prévisions et stocks dormants</h1>
+<section class="card" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<div>
+<h2 style="margin: 0; font-size: 16px">Prévision de consommation</h2>
+<div style="font-size: 13px; color: #666666; margin-top: 4px"><span class="mono">XXXX-XXX</span> · Batterie 12V [désignation] · MAG_01</div>
+</div>
+<div style="display: inline-flex; gap: 2px; padding: 3px; background: #EEEEEE; border-radius: 6px" role="group" aria-label="Horizon"><button class="seg">1 mois</button><button class="seg" style="background: #fff; color: #161616; font-weight: 700; box-shadow: 0 0 0 1px #DDDDDD">3 mois</button><button class="seg">6 mois</button></div>
+</div>
+<div style="background: #F7ECE6; border-left: 4px solid #B34000; padding: 10px 14px; font-size: 13px; color: #161616"><strong>Indice de fiabilité : Moyen</strong> · 6 à 12 mois d'historique ou régularité partielle → à confirmer par le magasin</div>
+<svg viewBox="0 0 720 240" role="img" aria-label="Courbe de consommation observée puis prévue avec intervalle de confiance" style="width: 100%; height: auto; max-height: 260px; display: block">
+<g stroke="#EEEEEE" stroke-width="1"><line x1="40" y1="30" x2="710" y2="30"></line><line x1="40" y1="90" x2="710" y2="90"></line><line x1="40" y1="150" x2="710" y2="150"></line><line x1="40" y1="210" x2="710" y2="210"></line></g>
+<path d="M470 120 L550 95 L630 80 L710 70 L710 150 L630 150 L550 145 L470 135 Z" fill="#E6EFFA"></path>
+<polyline points="40,160 100,150 160,165 220,140 280,130 340,145 400,125 470,128" fill="none" stroke="#3A3A3A" stroke-width="2.5"></polyline>
+<polyline points="470,128 550,120 630,115 710,110" fill="none" stroke="#000091" stroke-width="2.5" stroke-dasharray="6 5"></polyline>
+<line x1="470" y1="20" x2="470" y2="215" stroke="#929292" stroke-dasharray="3 4"></line>
+<text x="476" y="24" font-size="12" fill="#666666" font-family="Marianne, Arial, sans-serif">Aujourd'hui</text>
+<text x="40" y="232" font-size="12" fill="#666666" font-family="Marianne, Arial, sans-serif">déc. 2025</text>
+<text x="640" y="232" font-size="12" fill="#666666" font-family="Marianne, Arial, sans-serif">+3 mois</text>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: #3A3A3A">
+<span><strong>Conso. moy.</strong> X,XX / jour</span><span><strong>Besoin 30 j</strong> XX</span><span><strong>90 j</strong> XX</span><span><strong>180 j</strong> XXX</span>
+</div>
+<div class="mono" style="color: #666666">Règle : conso. moyenne/jour (12 mois glissants) × tendance × horizon · fiabilité = profondeur d'historique + dispersion mensuelle</div>
+</section>
+<section class="card" style="padding: 0">
+<div style="padding: 16px 20px; border-bottom: 1px solid #DDDDDD; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<div>
+<h2 style="margin: 0; font-size: 16px">Stocks dormants</h2>
+<div style="font-size: 13px; color: #666666; margin-top: 4px">Valeur immobilisée totale : <strong style="color: #161616">XX XXX €</strong> · PMP × quantité</div>
+</div>
+<div style="display: inline-flex; gap: 2px; padding: 3px; background: #EEEEEE; border-radius: 6px" role="group" aria-label="Seuil de dormance"><button class="seg">6 mois</button><button class="seg" style="background: #fff; color: #161616; font-weight: 700; box-shadow: 0 0 0 1px #DDDDDD">12 mois</button><button class="seg">24 mois</button><button class="seg">Surstock</button></div>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 620px">
+<thead><tr><th scope="col" style="width: 14%">Référence</th><th scope="col" style="width: 21%">Désignation</th><th scope="col" style="width: 8%">Qté</th><th scope="col" style="width: 12%">Valeur</th><th scope="col" style="width: 11%">Sans sortie</th><th scope="col" style="width: 22%">Redistribution proposée</th><th scope="col" style="width: 12%">Action</th></tr></thead>
+<tbody>
+<tr><td class="mono">XXXX-XXX</td><td>[Désignation normalisée]</td><td>XX</td><td>X XXX €</td><td>XX mois</td><td>→ MAG_02 · X,XX € · X j<br><span style="color: #18753C; font-size: 12px">évite XXX € d'achat</span></td><td><button class="btn">Proposer</button></td></tr>
+<tr><td class="mono">XXXX-XXX</td><td>[Désignation normalisée]</td><td>XX</td><td>XXX €</td><td>XX mois</td><td>→ MAG_03 · X,XX € · X j<br><span style="color: #18753C; font-size: 12px">évite XXX € d'achat</span></td><td><button class="btn">Proposer</button></td></tr>
+<tr><td class="mono">XXXX-XXX</td><td>[Désignation normalisée]</td><td>X</td><td>XXX €</td><td>XX mois</td><td style="color: #666666">Aucun magasin demandeur</td><td><br></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+<aside id="assistant-panel" hidden aria-label="Assistant STOCK-IA" style="flex: 1 1 340px; max-width: 380px; min-width: 0; background: #fff; border-left: 1px solid #DDDDDD; box-sizing: border-box">
+<div style="position: sticky; top: 0; height: calc(100vh - 65px); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; border-bottom: 1px solid #DDDDDD">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #3A3A3A">ASSISTANT STOCK-IA</span>
+<div style="display: flex">
+<button type="button" class="ico" aria-label="Nouvelle conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ico" aria-label="Historique des conversations"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>
+<button type="button" class="ico" aria-label="Fermer l'assistant" data-toggle-assistant><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: flex-end; background: #000091; color: #fff; padding: 10px 14px; border-radius: 10px 10px 2px 10px; font-size: 14px; max-width: 88%">Combien d'argent dort dans mon magasin depuis plus d'un an ?</div><div style="background: #F6F6F6; border-radius: 10px 10px 10px 2px; padding: 12px 14px; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px"><div>À MAG_01, <strong>XX références</strong> n'ont eu aucune sortie depuis plus de 12 mois, pour une valeur immobilisée de <strong>X XXX €</strong>.</div><div style="border-top: 1px solid #DDDDDD; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3A3A3A"><div><strong>Calcul</strong> <span class="mono">Σ PMP × quantité, dormance &gt; 12 mois</span></div><div><strong>Sources</strong> stocks_magasins.csv, mouvements_stocks.csv</div><div><strong>Date des données</strong> 15/12/2026</div></div></div><div style="align-self: flex-end; background: #000091; color: #fff; padding: 10px 14px; border-radius: 10px 10px 2px 10px; font-size: 14px; max-width: 88%">Et le prix des pièces chez la concurrence ?</div><div style="background: #F6F6F6; border-radius: 10px 10px 10px 2px; padding: 12px 14px; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px"><div>Cette donnée n'est pas dans les fichiers fournis.</div></div>
+</div>
+<div style="padding: 12px 16px 16px; border-top: 1px solid #DDDDDD">
+<div style="border: 1px solid #929292; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px">
+<div><span style="display: inline-block; padding: 2px 8px; border-radius: 6px; background: #F5F5FE; color: #000091; font-size: 12px; font-weight: 700">@ Dormants > 12 mois · MAG_01</span></div>
+<label for="assistant-q" style="position: absolute; left: -9999px">Votre question</label>
+<textarea id="assistant-q" rows="2" placeholder="Posez une question en français courant…" style="border: 0; resize: none; font: 14px Marianne, Arial, sans-serif; outline: none; padding: 4px 0"></textarea>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 12px; color: #666666">Lecture seule · aucune action exécutée</span>
+<button type="button" class="ico" aria-label="Envoyer la question" style="background: #000091; color: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+<script>
+// Maquette : ouvre/ferme le panneau assistant (comportement à reproduire en React)
+document.querySelectorAll('[data-toggle-assistant]').forEach(function(b){b.addEventListener('click',function(){
+  var p=document.getElementById('assistant-panel'); if(!p) return; p.hidden=!p.hidden; b.setAttribute('aria-pressed',String(!p.hidden));});});
+</script>
+</body>
+</html>

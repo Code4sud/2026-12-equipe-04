@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STOCK-IA · Sombre · Sans assistant · Demande et cascade 3 niveaux</title>
+<!-- Wireframe STOCK-IA (équipe 04). Référence visuelle : couleurs/espacements de la charte ERP SGAMI v1. Données "XX" = placeholders à alimenter par l'API. -->
+<style>
+body{margin:0;color-scheme:dark;background:#161616;font-family:Marianne,Arial,sans-serif;color:#CECECE;font-size:15px;line-height:1.55}
+a{color:#8585F6}a:hover{color:#A1A1F8}
+.card{background:#1E1E1E;border:1px solid #353535;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12.5px;color:#929292;font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+.chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.cnt{background:#2A2A2A;color:#929292;font-size:11px;border-radius:999px;padding:0 7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;font:500 14px Marianne,Arial,sans-serif;border:1px solid #8585F6;background:#1E1E1E;color:#8585F6;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.nav a{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 10px;border-radius:6px;text-decoration:none;color:#CECECE;font-size:14px}
+.fld{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid #6A6A6A;border-radius:6px 6px 0 0;font:14px Marianne,Arial,sans-serif;background:#2A2A2A;color:#CECECE;box-sizing:border-box;width:100%}
+.seg{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:none;font:500 13px Marianne,Arial,sans-serif;color:#929292;cursor:pointer}
+.tab{min-height:44px;padding:0 2px;margin-right:16px;border:0;background:none;font:500 14px Marianne,Arial,sans-serif;color:#929292;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:12px;color:#929292;font-weight:500;padding:9px 12px;background:#2A2A2A}
+.t td{padding:9px 12px;border-top:1px solid #353535;vertical-align:middle}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.ico{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:none;color:#CECECE;cursor:pointer}.ico:hover{background:#2A2A2A}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<header style="background: #1E1E1E; border-bottom: 1px solid #353535; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="width: 72px; height: 44px; border: 1px dashed #6A6A6A; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.2; color: #929292">Bloc marque<br>Header DSFR</div>
+<div style="border-left: 1px solid #353535; padding-left: 16px"><div style="font-weight: 700; font-size: 18px; line-height: 1.2">STOCK-IA</div><div style="font-size: 13px; color: #929292">SGAMI Sud · Approvisionnement mutualisé</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" class="ico" aria-label="Afficher ou masquer l'assistant" data-toggle-assistant aria-pressed="false" style="width: auto; padding: 0 12px; gap: 6px; border: 1px solid #8585F6; border-radius: 6px; font: 500 13px Marianne, Arial, sans-serif; color: #8585F6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Assistant<kbd style="margin-left: 4px; padding: 1px 5px; border: 1px solid #6A6A6A; border-radius: 3px; font: 500 11px Marianne, Arial, sans-serif; color: #929292">Ctrl+I</kbd></button>
+<a href="Cascade-sans.html" aria-label="Thème sombre (cliquer pour passer en clair)" title="Thème sombre · cliquer pour passer en clair" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #353535; border-radius: 6px; color: #CECECE; text-decoration: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></a>
+<span class="chip" style="background: #2B313E; color: #7DA7FF">Données du 15/12/2026</span>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><div style="width: 32px; height: 32px; border-radius: 50%; background: #2A2A2A; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">RM</div>Responsable · MAG_01</div>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; flex: 1">
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 240px; background: #1E1E1E; border-right: 1px solid #353535; padding: 20px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<a href="Main.html">Tableau de bord</a>
+<a href="Cascade.html" style="background: #1B1B35; color: #8585F6; font-weight: 700">Demande et cascade</a>
+<a href="Pilotage.html">Prévisions et dormants</a>
+<a href="Controle.html">Validations et qualité <span class="cnt">X</span></a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Demande de pièce</h1>
+<p style="margin: 6px 0 0; color: #929292; font-size: 14px">La cascade s'arrête au premier niveau qui couvre la quantité. Rien n'est exécuté sans votre validation.</p>
+</div>
+<form class="card" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end">
+<label style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Magasin demandeur
+<select class="fld"><option>MAG_01</option><option>MAG_02</option><option>MAG_03</option></select></label>
+<label style="flex: 3 1 320px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Pièce, référence ou véhicule
+<input class="fld" value="PLAQ-AV-207" placeholder="Ex. « Plaq. AV », référence, véhicule compatible…"></label>
+<label style="flex: 0 1 120px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Quantité
+<input class="fld" type="number" value="4"></label>
+<button type="button" class="btn" style="background: #8585F6; color: #161616; flex: 0 0 auto">Lancer la cascade</button>
+</form>
+<section class="card">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 style="margin: 0; font-size: 16px">Équivalences résolues</h2>
+<span style="font-size: 12px; color: #929292">referentiel_equivalences.csv · lignes 77, 78</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px">
+<div style="border: 1px solid #353535; border-radius: 6px; padding: 10px 14px; font-size: 13px"><span class="mono" style="font-weight: 500">PLAQ-AV-207</span> <span class="chip" style="background: #2A2A2A; color: #929292">OEM</span><div style="color: #929292; margin-top: 4px">Référence demandée</div></div>
+<div style="border: 1px solid #353535; border-radius: 6px; padding: 10px 14px; font-size: 13px"><span class="mono" style="font-weight: 500">PLQ-207-EQ</span> <span class="chip" style="background: #2A2A2A; color: #929292">Équipementier</span><div style="color: #929292; margin-top: 4px">Même id_equivalence · X véhicules communs</div></div>
+</div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px">
+<section class="card">
+<div class="lbl">Niveau 1 · Stock local</div>
+<div style="font-size: 18px; font-weight: 700; margin-top: 8px">Non couvert</div>
+<p style="margin: 6px 0 0; font-size: 13px; color: #CECECE">0 disponible à MAG_01, aucune référence équivalente en stock.</p>
+<div class="mono" style="margin-top: 10px; color: #929292">stockDisponible = physique − réservé = 0</div>
+</section>
+<section class="card" style="border: 2px solid #8585F6; background: #1B1B35">
+<div style="display: flex; justify-content: space-between; gap: 8px"><div class="lbl" style="color: #8585F6">Niveau 2 · Autres magasins</div><span class="chip" style="background: #8585F6; color: #161616">Retenu</span></div>
+<div style="font-size: 18px; font-weight: 700; margin-top: 8px">Couvert par MAG_03</div>
+<p style="margin: 6px 0 0; font-size: 13px; color: #CECECE">Quantité cessible 5,92 → 4 unités transférées. Transfert plus rapide et moins cher que l'achat neuf.</p>
+<div class="mono" style="margin-top: 10px; color: #929292">couverture après cession = 47 j</div>
+</section>
+<section class="card">
+<div class="lbl">Niveau 3 · Fournisseurs</div>
+<div style="font-size: 18px; font-weight: 700; margin-top: 8px">Non évalué</div>
+<p style="margin: 6px 0 0; font-size: 13px; color: #CECECE">Besoin couvert en interne. Meilleure offre affichée pour comparaison : 22,60 €.</p>
+<a href="#niveau3" style="display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600">Voir le classement</a>
+</section>
+</div>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 style="margin: 0; font-size: 20px">Recommandation : transfert MAG_03 → MAG_01</h2>
+<span class="chip" style="background: #2B313E; color: #7DA7FF">Proposée</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px">
+<div><div class="lbl">Quantité</div><div style="font-size: 22px; font-weight: 700">4</div></div>
+<div><div class="lbl">Coût transfert</div><div style="font-size: 22px; font-weight: 700">8,20 €</div></div>
+<div><div class="lbl">Délai</div><div style="font-size: 22px; font-weight: 700">1 jour</div></div>
+<div><div class="lbl">Économie vs achat</div><div style="font-size: 22px; font-weight: 700; color: #5DC98A">14,40 €</div></div>
+</div>
+<div style="background: #27362D; border-left: 4px solid #5DC98A; padding: 12px 14px; font-size: 14px; color: #CECECE">✓ MAG_03 conserve une couverture de 47 jours après cession, supérieure à son délai de réapprovisionnement de 21 jours.</div>
+<details open style="border: 1px solid #353535; border-radius: 6px; padding: 12px 14px">
+<summary style="font-weight: 600; font-size: 14px; cursor: pointer">Calcul et sources</summary>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; margin-top: 10px">
+<ol class="mono" style="flex: 2 1 380px; margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: #CECECE">
+<li>stockDisponible(MAG_03, PLQ-207-EQ) = 20 − 4 = 16</li>
+<li>stockSecurite = 0,32 j⁻¹ × 21 j × 1,5 = 10,08</li>
+<li>quantiteCessible = 16 − 10,08 = 5,92 → 4 unités</li>
+<li>economie = achatNeuf(22,60) − transfert(8,20) = 14,40</li>
+</ol>
+<ul style="flex: 1 1 220px; margin: 0; padding-left: 18px; font-size: 13px; color: #CECECE; display: flex; flex-direction: column; gap: 4px">
+<li>stocks_magasins.csv · l. 102, 214</li><li>referentiel_magasins.csv · l. 3</li><li>referentiel_equivalences.csv · l. 77, 78</li><li>Coefficient de sécurité : 1,5</li>
+</ul>
+</div>
+</details>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a class="btn" href="Controle.html" style="background: #8585F6; color: #161616">Valider le transfert</a>
+<button type="button" class="btn">Modifier puis valider</button>
+<button type="button" class="btn" style="border-color: #FF8080; color: #FF8080">Refuser</button>
+</div>
+</section>
+<section id="niveau3" class="card" style="padding: 0">
+<div style="padding: 16px 20px; border-bottom: 1px solid #353535; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 16px">Niveau 3 · Classement des offres fournisseurs</h2>
+<span style="font-size: 12px; color: #929292">Note /100 = 60 % prix total + 30 % délai + 10 % dispo immédiate</span>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 740px">
+<thead><tr><th scope="col" style="width: 6%">Rang</th><th scope="col" style="width: 12%">Fournisseur</th><th scope="col" style="width: 14%">Référence</th><th scope="col" style="width: 11%">Prix unit. HT</th><th scope="col" style="width: 9%">Qté min.</th><th scope="col" style="width: 12%">Prix total HT</th><th scope="col" style="width: 9%">Délai</th><th scope="col" style="width: 9%">Dispo</th><th scope="col" style="width: 18%">Note /100 (prix · délai · dispo)</th></tr></thead>
+<tbody>
+<tr><td style="font-weight: 700">1</td><td>FOUR_0X</td><td class="mono">PLQ-207-EQ</td><td>XX,XX €</td><td>X</td><td style="font-weight: 600">22,60 €</td><td>X j</td><td>Oui</td><td><strong>XX</strong> <span style="color: #929292">(XX · XX · XX)</span></td></tr>
+<tr><td>2</td><td>FOUR_0X</td><td class="mono">PLAQ-AV-207</td><td>XX,XX €</td><td>X</td><td>XX,XX €</td><td>X j</td><td>Non</td><td><strong>XX</strong> <span style="color: #929292">(XX · XX · XX)</span></td></tr>
+<tr><td>3</td><td>FOUR_0X</td><td class="mono">PLAQ-AV-207</td><td>XX,XX €</td><td>X <span class="chip" style="background: #3C2F27; color: #F59A5B">min. appliqué</span></td><td>XX,XX €</td><td>XX j</td><td>Oui</td><td><strong>XX</strong> <span style="color: #929292">(XX · XX · XX)</span></td></tr>
+</tbody>
+</table>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid #353535; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<span style="font-size: 12px; color: #929292">catalogue_fournisseurs.csv · normalisation : moins cher = 100, plus cher = 0</span>
+<button type="button" class="btn" style="min-height: 40px">Générer la proposition de commande (CSV)</button>
+</div>
+</section>
+</main>
+<aside id="assistant-panel" hidden aria-label="Assistant STOCK-IA" style="flex: 1 1 340px; max-width: 380px; min-width: 0; background: #1E1E1E; border-left: 1px solid #353535; box-sizing: border-box">
+<div style="position: sticky; top: 0; height: calc(100vh - 65px); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; border-bottom: 1px solid #353535">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #CECECE">ASSISTANT STOCK-IA</span>
+<div style="display: flex">
+<button type="button" class="ico" aria-label="Nouvelle conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ico" aria-label="Historique des conversations"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>
+<button type="button" class="ico" aria-label="Fermer l'assistant" data-toggle-assistant><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: flex-end; background: #8585F6; color: #161616; padding: 10px 14px; border-radius: 10px 10px 2px 10px; font-size: 14px; max-width: 88%">Pourquoi un transfert plutôt qu'un achat ?</div><div style="background: #161616; border-radius: 10px 10px 10px 2px; padding: 12px 14px; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px"><div>Le transfert depuis MAG_03 coûte <strong>8,20 €</strong> et arrive en <strong>1 jour</strong>, contre <strong>22,60 €</strong> pour la meilleure offre fournisseur : économie de <strong>14,40 €</strong>. MAG_03 garde 47 jours de couverture, au-dessus de son délai de 21 jours.</div><div style="border-top: 1px solid #353535; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #CECECE"><div><strong>Calcul</strong> <span class="mono">achatNeuf(22,60) − transfert(8,20) = 14,40</span></div><div><strong>Sources</strong> stocks_magasins.csv l.102, 214 · referentiel_magasins.csv l.3</div><div><strong>Date des données</strong> 15/12/2026</div></div></div>
+</div>
+<div style="padding: 12px 16px 16px; border-top: 1px solid #353535">
+<div style="border: 1px solid #6A6A6A; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px">
+<div><span style="display: inline-block; padding: 2px 8px; border-radius: 6px; background: #1B1B35; color: #8585F6; font-size: 12px; font-weight: 700">@ Demande PLAQ-AV-207 · MAG_01 · 4 u.</span></div>
+<label for="assistant-q" style="position: absolute; left: -9999px">Votre question</label>
+<textarea id="assistant-q" rows="2" placeholder="Posez une question en français courant…" style="border: 0; resize: none; background: transparent; color: #CECECE; font: 14px Marianne, Arial, sans-serif; outline: none; padding: 4px 0"></textarea>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 12px; color: #929292">Lecture seule · aucune action exécutée</span>
+<button type="button" class="ico" aria-label="Envoyer la question" style="background: #8585F6; color: #161616"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+<script>
+// Maquette : ouvre/ferme le panneau assistant (comportement à reproduire en React)
+document.querySelectorAll('[data-toggle-assistant]').forEach(function(b){b.addEventListener('click',function(){
+  var p=document.getElementById('assistant-panel'); if(!p) return; p.hidden=!p.hidden; b.setAttribute('aria-pressed',String(!p.hidden));});});
+</script>
+</body>
+</html>

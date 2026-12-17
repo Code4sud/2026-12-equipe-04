@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ERP SGAMI — Charte graphique</title>
+<style>
+*{box-sizing:border-box}
+:root{--font:"Marianne",Arial,sans-serif;--r-ctl:6px;--r-card:12px;--r-pill:999px}
+body{margin:0;font-family:var(--font);background:#F6F6F6;color:#161616;font-size:15px;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 32px 64px}
+h1{font-size:40px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-0.02em}
+h2{font-size:24px;margin:56px 0 6px;font-weight:700;letter-spacing:-0.01em}
+h3{font-size:16px;margin:0 0 12px;font-weight:700}
+p{margin:0} .lead{font-size:18px;color:#3A3A3A;max-width:760px;margin-top:16px} .mu{color:#666666}
+.sub{color:#666666;margin-bottom:20px;max-width:780px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:28px;border-bottom:1px solid #DDDDDD}
+.brand{display:flex;align-items:center;gap:16px}
+.rf{display:flex;flex-direction:column;gap:4px} .tri{display:flex;width:44px;height:6px} .tri i{flex:1}
+.rf b{font-size:12px;line-height:1.1;letter-spacing:0.02em}
+.prod{border-left:1px solid #DDDDDD;padding-left:16px} .prod b{display:block;font-size:20px} .prod span{color:#666666;font-size:13px}
+.meta{text-align:right;color:#666666;font-size:13px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:#fff;border:1px solid #DDDDDD;border-radius:var(--r-card);padding:20px 22px}
+.card.dk{background:#1E1E1E;border-color:#353535;color:#CECECE} .card.dk h3{color:#fff}
+.pr b{display:block;margin-bottom:4px} .pr p{color:#666666;font-size:14px}
+.num{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#E3E3FD;color:#000091;align-items:center;justify-content:center;font-weight:700;font-size:13px;margin-bottom:10px}
+.ct{width:100%;border-collapse:collapse;font-size:13px} .ct td{padding:7px 6px;border-top:1px solid #EEEEEE;vertical-align:middle}
+.card.dk .ct td{border-color:#2A2A2A}
+.ct small{display:block;color:#888;font-size:11.5px} .ct .tk{font-size:11.5px;color:#888;font-family:ui-monospace,Menlo,monospace}
+.chip{display:block;width:30px;height:30px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.35)}
+.rt{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+.rt.ok{background:#E8F1EC;color:#18753C} .rt.ko{background:#FAE6E6;color:#CE0500} .rt.na{background:#EEEEEE;color:#666}
+.sw6{display:flex;gap:8px;margin-top:10px} .sw6 div{flex:1} .sw6 i{display:block;height:44px;border-radius:8px} .sw6 span{font-size:11.5px;color:#666;display:block;margin-top:4px}
+.typ{width:100%;border-collapse:collapse} .typ td{padding:12px 8px;border-top:1px solid #EEEEEE;vertical-align:baseline} .typ td:first-child{width:140px;color:#666;font-size:13px} .typ td:last-child{width:260px;color:#666;font-size:13px}
+.sp{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap} .sp div{text-align:center;font-size:12px;color:#666} .sp i{display:block;background:#6A6AF4;margin:0 auto 6px;border-radius:2px}
+.rad{display:flex;gap:16px} .rad div{flex:1;text-align:center;font-size:12.5px;color:#666} .rad i{display:block;height:64px;border:2px solid #000091;background:#F5F5FE;margin-bottom:8px}
+.dont li,.do li{margin-bottom:8px;font-size:14px} .dont,.do{padding-left:18px;margin:0}
+.do li::marker{color:#18753C} .dont li::marker{color:#CE0500}
+/* composants */
+.demo{border-radius:var(--r-card);padding:20px;background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.demo.light{--bg:#F6F6F6;--surface:#FFFFFF;--field:#EEEEEE;--border:#DDDDDD;--border-strong:#929292;--text:#161616;--text-muted:#666666;--primary:#000091;--primary-hover:#1212FF;--primary-soft:#F5F5FE;--primary-tint:#E3E3FD;--on-primary:#FFFFFF;--marianne:#E1000F;--success:#18753C;--success-bg:#E8F1EC;--info:#0063CB;--info-bg:#E6EFFA;--warning:#B34000;--warning-bg:#F7ECE6;--error:#CE0500;--error-bg:#FAE6E6} .demo.dark{--bg:#161616;--surface:#1E1E1E;--field:#2A2A2A;--border:#353535;--border-strong:#6A6A6A;--text:#CECECE;--text-muted:#929292;--primary:#8585F6;--primary-hover:#A1A1F8;--primary-soft:#1B1B35;--primary-tint:#2A2A5C;--on-primary:#161616;--marianne:#F95C5E;--success:#5DC98A;--success-bg:#27362D;--info:#7DA7FF;--info-bg:#2B313E;--warning:#F59A5B;--warning-bg:#3C2F27;--error:#FF8080;--error-bg:#3E2C2C}
+.lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:12px}
+.grp{margin-bottom:18px} .gt{font-size:12px;color:var(--text-muted);margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-size:14px;font-weight:500;border-radius:var(--r-ctl);padding:8px 14px;border:1px solid transparent;cursor:pointer}
+.btn.p{background:var(--primary);color:var(--on-primary)} .btn.p:hover{background:var(--primary-hover)}
+.btn.s{background:var(--surface);color:var(--primary);border-color:var(--primary)}
+.btn.g{background:transparent;color:var(--text)} .btn.g:hover{background:var(--field)}
+.btn.d{background:var(--surface);color:var(--error);border-color:var(--error)}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;width:150px}
+.fld input,.sel{font:inherit;font-size:14px;background:var(--field);color:var(--text);border:0;border-bottom:2px solid var(--border-strong);border-radius:var(--r-ctl) var(--r-ctl) 0 0;padding:8px 10px;width:100%}
+.fld input:focus{outline:2px solid var(--primary-hover);outline-offset:2px}
+.sel{display:flex;justify-content:space-between} .sel b{color:var(--text-muted)}
+.fld.err input{border-bottom-color:var(--error)} .fld em{color:var(--error);font-style:normal;font-size:12px}
+.seg{display:inline-flex;background:var(--field);border-radius:var(--r-ctl);padding:3px;gap:2px;font-size:13px}
+.seg span{padding:5px 12px;border-radius:4px;color:var(--text-muted)} .seg .on{background:var(--surface);color:var(--text);font-weight:700;box-shadow:0 0 0 1px var(--border)}
+.tabs{display:inline-flex;gap:16px;font-size:13px;border-bottom:1px solid var(--border)} .tabs span{padding:6px 2px;color:var(--text-muted)} .tabs .on{color:var(--primary);font-weight:700;box-shadow:inset 0 -2px 0 var(--primary)}
+.nav{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:6px;width:220px;font-size:14px}
+.ni{padding:7px 10px;border-radius:var(--r-ctl);display:flex;justify-content:space-between;color:var(--text)} .ni.on{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.cnt{background:var(--field);color:var(--text-muted);font-size:11px;border-radius:999px;padding:0 7px}
+.bd{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:var(--r-pill)}
+.bd{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.bd::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.bd.success{background:var(--success-bg);color:var(--success)} .bd.info{background:var(--info-bg);color:var(--info)}
+.bd.warning{background:var(--warning-bg);color:var(--warning)} .bd.error{background:var(--error-bg);color:var(--error)}
+.bd.neutral{background:var(--field);color:var(--text-muted)}
+.al{background:var(--warning-bg);border-left:4px solid var(--warning);padding:10px 14px;font-size:13px;display:flex;flex-direction:column;border-radius:0} .al b{color:var(--warning)}
+.kpi{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi p{font-size:12.5px;color:var(--text-muted)} .kpi b{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-0.01em} .kpi small{font-size:12px;color:var(--text-muted)} .kpi .bd{align-self:flex-start}
+.pg{height:6px;background:var(--primary-tint);border-radius:999px} .pg i{display:block;height:6px;background:var(--primary);border-radius:999px}
+.tb{width:100%;border-collapse:separate;border-spacing:0;margin-top:10px;font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);overflow:hidden}
+.tb th{text-align:left;font-size:12px;color:var(--text-muted);font-weight:500;padding:9px 12px;background:var(--field)}
+.tb td{padding:9px 12px;border-top:1px solid var(--border)} .tb .n{text-align:right;font-variant-numeric:tabular-nums} .tb tr.hv td{background:var(--primary-soft)}
+.foot{margin-top:56px;padding-top:16px;border-top:1px solid #DDDDDD;display:flex;justify-content:space-between;font-size:12.5px;color:#666}
+@media (max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+
+<header class="hero">
+<div>
+<div class="brand"><div class="rf"><div class="tri"><i style="background:#000091"></i><i style="background:#fff;box-shadow:inset 0 0 0 1px #DDD"></i><i style="background:#E1000F"></i></div><b>RÉPUBLIQUE<br>FRANÇAISE</b></div>
+<div class="prod"><b>ERP SGAMI</b><span>Ministère de l'Intérieur</span></div></div>
+<h1 style="margin-top:28px">Charte graphique</h1>
+<p class="lead">Le DSFR comme socle, une couche moderne par-dessus. On garde les couleurs, la typo et les repères de l'État, et on adopte les codes des outils métier actuels : cartes aérées, coins adoucis, statuts en pastilles et mode sombre.</p>
+</div>
+<p class="meta">Version 1<br>Décembre 2026<br>Hackathon SGAMI</p>
+</header>
+
+<h2>Principes</h2>
+<p class="sub">Quatre règles qui tranchent les cas non prévus par la charte.</p>
+<div class="g2" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+<div class="card pr"><span class="num">1</span><b>L'État d'abord</b><p>Les couleurs et la typo viennent du DSFR. On les adapte sans jamais les remplacer.</p></div>
+<div class="card pr"><span class="num">2</span><b>Un seul accent</b><p>Le bleu France porte l'action et la sélection. Tout le reste est en gris.</p></div>
+<div class="card pr"><span class="num">3</span><b>La donnée en premier</b><p>Chiffres alignés, statuts lisibles d'un coup d'œil, aucun élément décoratif.</p></div>
+<div class="card pr"><span class="num">4</span><b>Accessible par défaut</b><p>RGAA visé : texte à 4,5:1 minimum, focus visible, rien ne repose sur la couleur seule.</p></div>
+</div>
+
+<h2>Bloc marque</h2>
+<p class="sub">Dans l'application, l'en-tête officiel vient du composant <code>Header</code> de <code>@codegouvfr/react-dsfr</code>. Le bandeau tricolore ci-dessous ne sert qu'aux maquettes.</p>
+<div class="g2">
+<div class="card" style="display:flex;align-items:center;justify-content:center;min-height:140px"><div class="brand"><div class="rf"><div class="tri"><i style="background:#000091"></i><i style="background:#fff;box-shadow:inset 0 0 0 1px #DDD"></i><i style="background:#E1000F"></i></div><b>RÉPUBLIQUE<br>FRANÇAISE</b></div><div class="prod"><b>ERP SGAMI</b><span>Ministère de l'Intérieur</span></div></div></div>
+<div class="card dk" style="display:flex;align-items:center;justify-content:center;min-height:140px"><div class="brand"><div class="rf"><div class="tri"><i style="background:#8585F6"></i><i style="background:#fff"></i><i style="background:#F95C5E"></i></div><b style="color:#fff">RÉPUBLIQUE<br>FRANÇAISE</b></div><div class="prod" style="border-color:#353535"><b style="color:#fff">ERP SGAMI</b><span style="color:#929292">Ministère de l'Intérieur</span></div></div></div>
+</div>
+<div class="g2" style="margin-top:16px">
+<div class="card"><h3>À faire</h3><ul class="do"><li>Toujours en haut à gauche, sur fond <code>surface</code>.</li><li>Nom du produit à droite du bloc, séparé par un filet.</li><li>Laisser autour un espace au moins égal à la hauteur du texte « RÉPUBLIQUE ».</li></ul></div>
+<div class="card"><h3>À éviter</h3><ul class="dont"><li>Redessiner la Marianne ou en inventer une variante.</li><li>Poser le bloc sur une couleur ou une photo.</li><li>Employer le rouge Marianne ailleurs que dans ce bloc.</li></ul></div>
+</div>
+
+<h2>Couleurs</h2>
+<p class="sub">Les deux thèmes utilisent les mêmes noms de variables, ce qui permet de basculer de l'un à l'autre en changeant un seul attribut. La colonne de droite donne le contraste réel : ≥ 4,5:1 pour le texte et ≥ 3:1 pour les contours de contrôle. Les noms entre parenthèses renvoient aux tokens DSFR (clair / sombre).</p>
+<div class="g2"><div class="card"><h3>Thème clair, par défaut</h3><table class="ct"><tr><td><i class="chip" style="background:#F6F6F6"></i></td><td><code>--bg</code><small>Fond de page</small></td><td><code>#F6F6F6</code></td><td class="tk">grey-975 / grey-50</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#FFFFFF"></i></td><td><code>--surface</code><small>Cartes, sidebar, header</small></td><td><code>#FFFFFF</code></td><td class="tk">grey-1000 / grey-75</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#EEEEEE"></i></td><td><code>--field</code><small>Fond des champs</small></td><td><code>#EEEEEE</code></td><td class="tk">grey-950 / grey-100</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#DDDDDD"></i></td><td><code>--border</code><small>Bordures, séparateurs</small></td><td><code>#DDDDDD</code></td><td class="tk">grey-900 / grey-200</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#929292"></i></td><td><code>--border-strong</code><small>Contour de contrôle</small></td><td><code>#929292</code></td><td class="tk">grey-625</td><td><span class="rt ok">3.1:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#161616"></i></td><td><code>--text</code><small>Texte principal</small></td><td><code>#161616</code></td><td class="tk">grey-50 / grey-850</td><td><span class="rt ok">18.1:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#666666"></i></td><td><code>--text-muted</code><small>Texte secondaire</small></td><td><code>#666666</code></td><td class="tk">grey-425 / grey-625</td><td><span class="rt ok">5.7:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#000091"></i></td><td><code>--primary</code><small>Action principale, actif</small></td><td><code>#000091</code></td><td class="tk">blue-france-sun-113-625</td><td><span class="rt ok">14.9:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#1212FF"></i></td><td><code>--primary-hover</code><small>Survol du primaire</small></td><td><code>#1212FF</code></td><td class="tk">blue-france-sun-113-625-hover</td><td><span class="rt ok">8.2:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#F5F5FE"></i></td><td><code>--primary-soft</code><small>Fond item actif</small></td><td><code>#F5F5FE</code></td><td class="tk">blue-france-975-75</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#E3E3FD"></i></td><td><code>--primary-tint</code><small>Piste de progression</small></td><td><code>#E3E3FD</code></td><td class="tk">blue-france-925-125</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#FFFFFF"></i></td><td><code>--on-primary</code><small>Texte sur primaire</small></td><td><code>#FFFFFF</code></td><td class="tk">—</td><td><span class="rt ok">14.9:1</span><small>sur primaire</small></td></tr><tr><td><i class="chip" style="background:#E1000F"></i></td><td><code>--marianne</code><small>Bloc marque uniquement</small></td><td><code>#E1000F</code></td><td class="tk">red-marianne-main-472</td><td><span class="rt ok">5.0:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#18753C"></i></td><td><code>--success</code><small>Succès</small></td><td><code>#18753C</code></td><td class="tk">success-425 / adouci</td><td><span class="rt ok">5.8:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#E8F1EC"></i></td><td><code>--success-bg</code><small>Fond succès</small></td><td><code>#E8F1EC</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.0:1</span><small>texte success</small></td></tr><tr><td><i class="chip" style="background:#0063CB"></i></td><td><code>--info</code><small>Info</small></td><td><code>#0063CB</code></td><td class="tk">info-425 / adouci</td><td><span class="rt ok">5.8:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#E6EFFA"></i></td><td><code>--info-bg</code><small>Fond info</small></td><td><code>#E6EFFA</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.0:1</span><small>texte info</small></td></tr><tr><td><i class="chip" style="background:#B34000"></i></td><td><code>--warning</code><small>Avertissement</small></td><td><code>#B34000</code></td><td class="tk">warning-425 / adouci</td><td><span class="rt ok">5.8:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#F7ECE6"></i></td><td><code>--warning-bg</code><small>Fond avertissement</small></td><td><code>#F7ECE6</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.0:1</span><small>texte warning</small></td></tr><tr><td><i class="chip" style="background:#CE0500"></i></td><td><code>--error</code><small>Erreur</small></td><td><code>#CE0500</code></td><td class="tk">error-425 / adouci</td><td><span class="rt ok">5.8:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#FAE6E6"></i></td><td><code>--error-bg</code><small>Fond erreur</small></td><td><code>#FAE6E6</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">4.8:1</span><small>texte error</small></td></tr></table></div><div class="card"><h3>Thème sombre, option utilisateur</h3><table class="ct"><tr><td><i class="chip" style="background:#161616"></i></td><td><code>--bg</code><small>Fond de page</small></td><td><code>#161616</code></td><td class="tk">grey-975 / grey-50</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#1E1E1E"></i></td><td><code>--surface</code><small>Cartes, sidebar, header</small></td><td><code>#1E1E1E</code></td><td class="tk">grey-1000 / grey-75</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#2A2A2A"></i></td><td><code>--field</code><small>Fond des champs</small></td><td><code>#2A2A2A</code></td><td class="tk">grey-950 / grey-100</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#353535"></i></td><td><code>--border</code><small>Bordures, séparateurs</small></td><td><code>#353535</code></td><td class="tk">grey-900 / grey-200</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#6A6A6A"></i></td><td><code>--border-strong</code><small>Contour de contrôle</small></td><td><code>#6A6A6A</code></td><td class="tk">grey-625</td><td><span class="rt ok">3.1:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#CECECE"></i></td><td><code>--text</code><small>Texte principal</small></td><td><code>#CECECE</code></td><td class="tk">grey-50 / grey-850</td><td><span class="rt ok">10.6:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#929292"></i></td><td><code>--text-muted</code><small>Texte secondaire</small></td><td><code>#929292</code></td><td class="tk">grey-425 / grey-625</td><td><span class="rt ok">5.4:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#8585F6"></i></td><td><code>--primary</code><small>Action principale, actif</small></td><td><code>#8585F6</code></td><td class="tk">blue-france-sun-113-625</td><td><span class="rt ok">5.3:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#A1A1F8"></i></td><td><code>--primary-hover</code><small>Survol du primaire</small></td><td><code>#A1A1F8</code></td><td class="tk">blue-france-sun-113-625-hover</td><td><span class="rt ok">7.1:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#1B1B35"></i></td><td><code>--primary-soft</code><small>Fond item actif</small></td><td><code>#1B1B35</code></td><td class="tk">blue-france-975-75</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#2A2A5C"></i></td><td><code>--primary-tint</code><small>Piste de progression</small></td><td><code>#2A2A5C</code></td><td class="tk">blue-france-925-125</td><td><span class="rt na">déco</span><small></small></td></tr><tr><td><i class="chip" style="background:#161616"></i></td><td><code>--on-primary</code><small>Texte sur primaire</small></td><td><code>#161616</code></td><td class="tk">—</td><td><span class="rt ok">5.8:1</span><small>sur primaire</small></td></tr><tr><td><i class="chip" style="background:#F95C5E"></i></td><td><code>--marianne</code><small>Bloc marque uniquement</small></td><td><code>#F95C5E</code></td><td class="tk">red-marianne-main-472</td><td><span class="rt ok">5.3:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#5DC98A"></i></td><td><code>--success</code><small>Succès</small></td><td><code>#5DC98A</code></td><td class="tk">success-425 / adouci</td><td><span class="rt ok">8.1:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#27362D"></i></td><td><code>--success-bg</code><small>Fond succès</small></td><td><code>#27362D</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">6.2:1</span><small>texte success</small></td></tr><tr><td><i class="chip" style="background:#7DA7FF"></i></td><td><code>--info</code><small>Info</small></td><td><code>#7DA7FF</code></td><td class="tk">info-425 / adouci</td><td><span class="rt ok">7.0:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#2B313E"></i></td><td><code>--info-bg</code><small>Fond info</small></td><td><code>#2B313E</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.5:1</span><small>texte info</small></td></tr><tr><td><i class="chip" style="background:#F59A5B"></i></td><td><code>--warning</code><small>Avertissement</small></td><td><code>#F59A5B</code></td><td class="tk">warning-425 / adouci</td><td><span class="rt ok">7.7:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#3C2F27"></i></td><td><code>--warning-bg</code><small>Fond avertissement</small></td><td><code>#3C2F27</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.9:1</span><small>texte warning</small></td></tr><tr><td><i class="chip" style="background:#FF8080"></i></td><td><code>--error</code><small>Erreur</small></td><td><code>#FF8080</code></td><td class="tk">error-425 / adouci</td><td><span class="rt ok">6.9:1</span><small>sur surface</small></td></tr><tr><td><i class="chip" style="background:#3E2C2C"></i></td><td><code>--error-bg</code><small>Fond erreur</small></td><td><code>#3E2C2C</code></td><td class="tk">teinte 10 % / 14 % du texte</td><td><span class="rt ok">5.4:1</span><small>texte error</small></td></tr></table></div></div>
+<div class="g2" style="margin-top:16px">
+<div class="card"><h3>Graphiques, séries</h3><p class="mu" style="font-size:14px">Pour comparer des catégories : toujours dans cet ordre, au maximum 6 séries. Au-delà, on regroupe le reste sous « Autres ».</p>
+<div class="sw6"><div><i style="background:#000091"></i><span>#000091<br>blue-france-sun-113</span></div><div><i style="background:#6A6AF4"></i><span>#6A6AF4<br>blue-france-main-525</span></div><div><i style="background:#0078F3"></i><span>#0078F3<br>info-main-525</span></div><div><i style="background:#009081"></i><span>#009081<br>green-emeraude-main</span></div><div><i style="background:#C3992A"></i><span>#C3992A<br>yellow-moutarde-main</span></div><div><i style="background:#CE614A"></i><span>#CE614A<br>orange-terre-battue-main</span></div></div></div>
+<div class="card"><h3>Graphiques, intensité</h3><p class="mu" style="font-size:14px">Pour une seule mesure (volumes, taux, carte de chaleur) : une rampe bleu France allant du plus faible au plus fort.</p>
+<div class="sw6"><div><i style="background:#F5F5FE"></i><span>#F5F5FE</span></div><div><i style="background:#E3E3FD"></i><span>#E3E3FD</span></div><div><i style="background:#CACAFB"></i><span>#CACAFB</span></div><div><i style="background:#8585F6"></i><span>#8585F6</span></div><div><i style="background:#6A6AF4"></i><span>#6A6AF4</span></div><div><i style="background:#000091"></i><span>#000091</span></div></div></div>
+</div>
+
+<h2>Typographie</h2>
+<p class="sub">Une seule famille, Marianne, la police de l'État fournie avec le DSFR. Arial sert de secours. Les montants et les KPI prennent des chiffres tabulaires (<code>font-variant-numeric: tabular-nums</code>), et toute l'interface s'écrit avec une seule majuscule en début de phrase.</p>
+<div class="card"><table class="typ">
+<tr><td>Titre de page</td><td style="font-size:28px;font-weight:700;letter-spacing:-0.02em">Tableau de bord</td><td>28 px, gras, −0,02 em</td></tr>
+<tr><td>Titre de section</td><td style="font-size:20px;font-weight:700">Demandes d'achat</td><td>20 px, gras</td></tr>
+<tr><td>Titre de carte</td><td style="font-size:16px;font-weight:700">Dépenses par mois</td><td>16 px, gras</td></tr>
+<tr><td>Chiffre KPI</td><td style="font-size:28px;font-weight:700;font-variant-numeric:tabular-nums">1 284 · 68 %</td><td>28 px, gras, tabulaire</td></tr>
+<tr><td>Texte courant</td><td style="font-size:15px">La demande a été transmise au service achats.</td><td>15 px, normal, interligne 1,55</td></tr>
+<tr><td>Libellé, tableau</td><td style="font-size:13px">Référence · Montant HT · Statut</td><td>13 px, normal</td></tr>
+<tr><td>Légende</td><td style="font-size:12px;color:#666">Mis à jour il y a 5 min</td><td>12 px, texte secondaire</td></tr>
+</table></div>
+
+<h2>Formes et espaces</h2>
+<p class="sub">C'est là que se fait l'essentiel de la modernisation. Le DSFR a des angles droits partout : on garde ses champs, mais on adoucit les cartes et les contrôles. L'espacement suit l'unité DSFR <code>v</code> = 4 px.</p>
+<div class="g2">
+<div class="card"><h3>Espacements</h3><div class="sp"><div><i style="width:4px;height:4px"></i>4 px<br><code>1v</code></div><div><i style="width:8px;height:8px"></i>8 px<br><code>2v</code></div><div><i style="width:12px;height:12px"></i>12 px<br><code>3v</code></div><div><i style="width:16px;height:16px"></i>16 px<br><code>4v</code></div><div><i style="width:24px;height:24px"></i>24 px<br><code>6v</code></div><div><i style="width:32px;height:32px"></i>32 px<br><code>8v</code></div><div><i style="width:48px;height:48px"></i>48 px<br><code>12v</code></div></div>
+<p class="mu" style="font-size:13.5px;margin-top:14px">12 px entre les cartes, 16 à 20 px à l'intérieur d'une carte et 32 px entre deux sections.</p></div>
+<div class="card"><h3>Arrondis</h3><div class="rad"><div><i style="border-radius:0"></i>0<br>Alertes, filets</div><div><i style="border-radius:6px"></i>6 px<br>Boutons, champs</div><div><i style="border-radius:12px"></i>12 px<br>Cartes, tableaux</div><div><i style="border-radius:999px;height:28px;margin-top:36px"></i>Pilule<br>Statuts</div></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h3>Élévation</h3><p class="mu" style="font-size:14px">On sépare avec des bordures de 1 px et non avec des ombres. Une ombre légère est réservée à ce qui flotte : menus déroulants, modales et toasts.</p></div>
+
+<h2>Composants</h2>
+<p class="sub">Les mêmes composants dans les deux thèmes. Le code de cette page sert de référence : chaque couleur vient d'une variable de la section Couleurs.</p>
+<div class="g2"><div class="demo light">
+<div class="lbl">Clair</div>
+<div class="grp"><p class="gt">Boutons</p><div class="row">
+<button class="btn p">Nouvelle demande</button><button class="btn s">Exporter</button><button class="btn g">Annuler</button><button class="btn d">Supprimer</button></div></div>
+<div class="grp"><p class="gt">Champs</p><div class="row" style="align-items:flex-start">
+<label class="fld"><span>Référence</span><input value="DA-2041"></label>
+<label class="fld"><span>Service</span><div class="sel">Logistique <b>▾</b></div></label>
+<label class="fld err"><span>Montant HT</span><input value="abc"><em>Saisis un montant en euros.</em></label></div></div>
+<div class="grp"><p class="gt">Navigation et filtres</p><div class="row">
+<div class="seg"><span class="on">Semaine</span><span>Mois</span><span>Année</span></div>
+<div class="tabs"><span class="on">Toutes</span><span>À valider</span><span>Archivées</span></div></div>
+<div class="nav" style="margin-top:10px"><div class="ni on">Tableau de bord</div><div class="ni">Achats <span class="cnt">12</span></div><div class="ni">Parc auto</div></div></div>
+<div class="grp"><p class="gt">Statuts</p><div class="row">
+<span class="bd success">Validée</span><span class="bd info">En cours</span><span class="bd warning">À compléter</span><span class="bd error">Rejetée</span><span class="bd neutral">Brouillon</span></div></div>
+<div class="grp"><p class="gt">Alerte</p><div class="al"><b>Budget presque atteint</b><span>Le service Logistique a consommé 92 % de son enveloppe annuelle.</span></div></div>
+<div class="grp"><p class="gt">Carte KPI et tableau</p>
+<div class="row" style="align-items:stretch">
+<div class="kpi"><p>Budget consommé</p><b>68 %</b><div class="pg"><i style="width:68%"></i></div><small>2,4 M€ sur 3,5 M€</small></div>
+<div class="kpi"><p>Demandes en cours</p><b>1 284</b><span class="bd success">+12 %</span></div></div>
+<table class="tb"><tr><th>Réf.</th><th>Objet</th><th class="n">Montant</th><th>Statut</th></tr>
+<tr><td>DA-2041</td><td>Gilets pare-balles</td><td class="n">48 200 €</td><td><span class="bd success">Validée</span></td></tr>
+<tr class="hv"><td>DA-2040</td><td>Révision véhicules</td><td class="n">12 750 €</td><td><span class="bd info">En cours</span></td></tr>
+<tr><td>DA-2039</td><td>Postes informatiques</td><td class="n">96 000 €</td><td><span class="bd warning">À compléter</span></td></tr></table></div>
+</div><div class="demo dark">
+<div class="lbl">Sombre</div>
+<div class="grp"><p class="gt">Boutons</p><div class="row">
+<button class="btn p">Nouvelle demande</button><button class="btn s">Exporter</button><button class="btn g">Annuler</button><button class="btn d">Supprimer</button></div></div>
+<div class="grp"><p class="gt">Champs</p><div class="row" style="align-items:flex-start">
+<label class="fld"><span>Référence</span><input value="DA-2041"></label>
+<label class="fld"><span>Service</span><div class="sel">Logistique <b>▾</b></div></label>
+<label class="fld err"><span>Montant HT</span><input value="abc"><em>Saisis un montant en euros.</em></label></div></div>
+<div class="grp"><p class="gt">Navigation et filtres</p><div class="row">
+<div class="seg"><span class="on">Semaine</span><span>Mois</span><span>Année</span></div>
+<div class="tabs"><span class="on">Toutes</span><span>À valider</span><span>Archivées</span></div></div>
+<div class="nav" style="margin-top:10px"><div class="ni on">Tableau de bord</div><div class="ni">Achats <span class="cnt">12</span></div><div class="ni">Parc auto</div></div></div>
+<div class="grp"><p class="gt">Statuts</p><div class="row">
+<span class="bd success">Validée</span><span class="bd info">En cours</span><span class="bd warning">À compléter</span><span class="bd error">Rejetée</span><span class="bd neutral">Brouillon</span></div></div>
+<div class="grp"><p class="gt">Alerte</p><div class="al"><b>Budget presque atteint</b><span>Le service Logistique a consommé 92 % de son enveloppe annuelle.</span></div></div>
+<div class="grp"><p class="gt">Carte KPI et tableau</p>
+<div class="row" style="align-items:stretch">
+<div class="kpi"><p>Budget consommé</p><b>68 %</b><div class="pg"><i style="width:68%"></i></div><small>2,4 M€ sur 3,5 M€</small></div>
+<div class="kpi"><p>Demandes en cours</p><b>1 284</b><span class="bd success">+12 %</span></div></div>
+<table class="tb"><tr><th>Réf.</th><th>Objet</th><th class="n">Montant</th><th>Statut</th></tr>
+<tr><td>DA-2041</td><td>Gilets pare-balles</td><td class="n">48 200 €</td><td><span class="bd success">Validée</span></td></tr>
+<tr class="hv"><td>DA-2040</td><td>Révision véhicules</td><td class="n">12 750 €</td><td><span class="bd info">En cours</span></td></tr>
+<tr><td>DA-2039</td><td>Postes informatiques</td><td class="n">96 000 €</td><td><span class="bd warning">À compléter</span></td></tr></table></div>
+</div></div>
+
+<h2>Mise en page de l'application</h2>
+<div class="g3">
+<div class="card"><h3>Structure</h3><p class="mu" style="font-size:14px">Header DSFR en haut, sidebar de 240 px à gauche (réductible à 64 px avec les icônes seules), contenu limité à 1 280 px de large.</p></div>
+<div class="card"><h3>Tableau de bord</h3><p class="mu" style="font-size:14px">Une rangée de 4 KPI, puis une grille de 12 colonnes : un graphique sur 7 colonnes et une liste sur 5.</p></div>
+<div class="card"><h3>Pages de liste</h3><p class="mu" style="font-size:14px">Titre et action principale sur la même ligne, puis les filtres (segmented et onglets), puis le tableau. Pagination en bas.</p></div>
+</div>
+
+<h2>Ton</h2>
+<div class="g2">
+<div class="card"><h3>À faire</h3><ul class="do"><li>« Nouvelle demande », « Exporter en CSV » : un verbe d'abord, quatre mots maximum.</li><li>Pour une erreur, dire ce qui s'est passé puis quoi faire : « Saisis un montant en euros. »</li><li>Vouvoyer l'agent dans l'application réelle. Le tutoiement de cette maquette n'est là que pour l'exemple.</li></ul></div>
+<div class="card"><h3>À éviter</h3><ul class="dont"><li>« Cliquez ici », « Valider » sans complément, « Erreur : »</li><li>Les MAJUSCULES pour insister.</li><li>Un sigle interne non expliqué à la première occurrence.</li></ul></div>
+</div>
+
+<h2>Ce qu'on ne fait pas</h2>
+<div class="card"><ul class="dont" style="columns:2;column-gap:40px">
+<li>Dégradés, effets de verre, néons.</li><li>Une deuxième couleur d'accent.</li>
+<li>Le rouge Marianne sur un bouton ou une donnée.</li><li>Une information portée par la couleur seule : toujours un libellé avec la pastille.</li>
+<li>Des ombres portées sur les cartes.</li><li>Du texte gris sous 4,5:1.</li>
+<li>Des icônes remplies et des icônes au trait mélangées : on garde uniquement le trait (Remix Icon, celles du DSFR).</li><li>Plus de 6 séries dans un même graphique.</li>
+</ul></div>
+
+<div class="foot"><span>ERP SGAMI · Charte graphique v1 · base DSFR (systeme-de-design.gouv.fr)</span><span>Exercice de hackathon, non officiel</span></div>
+</div></body></html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STOCK-IA · Sombre · Tableau de bord consolidé</title>
+<!-- Wireframe STOCK-IA (équipe 04). Référence visuelle : couleurs/espacements de la charte ERP SGAMI v1. Données "XX" = placeholders à alimenter par l'API. -->
+<style>
+body{margin:0;color-scheme:dark;background:#161616;font-family:Marianne,Arial,sans-serif;color:#CECECE;font-size:15px;line-height:1.55}
+a{color:#8585F6}a:hover{color:#A1A1F8}
+.card{background:#1E1E1E;border:1px solid #353535;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12.5px;color:#929292;font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+.chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.cnt{background:#2A2A2A;color:#929292;font-size:11px;border-radius:999px;padding:0 7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:6px;font:500 14px Marianne,Arial,sans-serif;border:1px solid #8585F6;background:#1E1E1E;color:#8585F6;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.nav a{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 10px;border-radius:6px;text-decoration:none;color:#CECECE;font-size:14px}
+.fld{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid #6A6A6A;border-radius:6px 6px 0 0;font:14px Marianne,Arial,sans-serif;background:#2A2A2A;color:#CECECE;box-sizing:border-box;width:100%}
+.seg{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:none;font:500 13px Marianne,Arial,sans-serif;color:#929292;cursor:pointer}
+.tab{min-height:44px;padding:0 2px;margin-right:16px;border:0;background:none;font:500 14px Marianne,Arial,sans-serif;color:#929292;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-size:12px;color:#929292;font-weight:500;padding:9px 12px;background:#2A2A2A}
+.t td{padding:9px 12px;border-top:1px solid #353535;vertical-align:middle}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.ico{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:none;color:#CECECE;cursor:pointer}.ico:hover{background:#2A2A2A}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column">
+<header style="background: #1E1E1E; border-bottom: 1px solid #353535; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="width: 72px; height: 44px; border: 1px dashed #6A6A6A; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.2; color: #929292">Bloc marque<br>Header DSFR</div>
+<div style="border-left: 1px solid #353535; padding-left: 16px"><div style="font-weight: 700; font-size: 18px; line-height: 1.2">STOCK-IA</div><div style="font-size: 13px; color: #929292">SGAMI Sud · Approvisionnement mutualisé</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #929292">Périmètre
+<select style="min-height: 40px; padding: 0 10px; border: 0; border-bottom: 2px solid #6A6A6A; border-radius: 6px 6px 0 0; font: 14px Marianne, Arial, sans-serif; background: #2A2A2A; color: #CECECE"><option>Tous les magasins</option><option>MAG_01</option><option>MAG_02</option><option>MAG_03</option></select></label>
+<a href="Main.html" aria-label="Thème sombre (cliquer pour passer en clair)" title="Thème sombre · cliquer pour passer en clair" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #353535; border-radius: 6px; color: #CECECE; text-decoration: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></a>
+<span class="chip" style="background: #2B313E; color: #7DA7FF">Données du 15/12/2026</span>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><div style="width: 32px; height: 32px; border-radius: 50%; background: #2A2A2A; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">GC</div>Gestionnaire central</div>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; flex: 1">
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 240px; background: #1E1E1E; border-right: 1px solid #353535; padding: 20px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<a href="Main.html" style="background: #1B1B35; color: #8585F6; font-weight: 700">Tableau de bord</a>
+<a href="Cascade.html">Demande et cascade</a>
+<a href="Pilotage.html">Prévisions et dormants</a>
+<a href="Controle.html">Validations et qualité <span class="cnt">X</span></a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Tableau de bord consolidé</h1>
+<p style="margin: 6px 0 0; color: #929292; font-size: 14px">3 magasins pilotes · sources : stocks_magasins.csv, mouvements_stocks.csv · période de référence : 12 derniers mois</p>
+</div>
+<a class="btn" href="Cascade.html" style="background: #8585F6; color: #161616">Nouvelle demande</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<div class="card"><div class="lbl">Références suivies</div><div style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px">XXX</div><div style="font-size: 13px; color: #929292; margin-top: 4px">AUTO XXX · MOTO XXX</div></div>
+<div class="card"><div class="lbl">Alertes de rupture</div><div style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px">XX</div><div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap"><span class="chip" style="background: #3E2C2C; color: #FF8080">Critique X</span><span class="chip" style="background: #3C2F27; color: #F59A5B">Élevé X</span><span class="chip" style="background: #2A2A2A; color: #929292">Modéré X</span></div></div>
+<div class="card"><div class="lbl">Valeur dormante &gt; 12 mois</div><div style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px">XX XXX €</div><div style="font-size: 13px; color: #929292; margin-top: 4px">PMP × quantité · XX références</div></div>
+<div class="card"><div class="lbl">À valider</div><div style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px">X</div><div style="font-size: 13px; color: #929292; margin-top: 4px">propositions au statut « proposée »</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+<section class="card" style="flex: 7 1 560px; padding: 0">
+<div style="padding: 16px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #353535">
+<h2 style="margin: 0; font-size: 16px">Alertes prioritaires de rupture</h2>
+<div style="display: inline-flex; gap: 2px; padding: 3px; background: #2A2A2A; border-radius: 6px" role="group" aria-label="Catégorie"><button class="seg" style="background: #1E1E1E; color: #CECECE; font-weight: 700; box-shadow: 0 0 0 1px #353535">Toutes</button><button class="seg">AUTO</button><button class="seg">MOTO</button></div>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 11%">Criticité</th><th scope="col" style="width: 14%">Référence</th><th scope="col" style="width: 22%">Désignation</th><th scope="col" style="width: 9%">Magasin</th><th scope="col" style="width: 12%">Couverture</th><th scope="col" style="width: 11%">Délai four.</th><th scope="col" style="width: 21%">Action suggérée</th></tr></thead>
+<tbody>
+<tr><td><span class="chip" style="background: #3E2C2C; color: #FF8080">Critique</span></td><td class="mono">XXXX-XXX</td><td>Batterie 12V [désignation]</td><td>MAG_02</td><td>X j</td><td>XX j</td><td><a href="Cascade.html">Pré-commande</a> · <a href="Controle.html">calcul</a></td></tr>
+<tr><td><span class="chip" style="background: #3C2F27; color: #F59A5B">Élevé</span></td><td class="mono">XXXX-XXX</td><td>Jeu plaquettes frein avant</td><td>MAG_01</td><td>X j</td><td>XX j</td><td><a href="Cascade.html">Transfert depuis MAG_03</a></td></tr>
+<tr><td><span class="chip" style="background: #3C2F27; color: #F59A5B">Élevé</span></td><td class="mono">XXXX-XXX</td><td>Pneumatique moto [dimension]</td><td>MAG_03</td><td>XX j</td><td>XX j</td><td><a href="Cascade.html">Équivalent en stock</a></td></tr>
+<tr><td><span class="chip" style="background: #2A2A2A; color: #929292">Modéré</span></td><td class="mono">XXXX-XXX</td><td>Filtre à huile auto</td><td>MAG_01</td><td>XX j</td><td>XX j</td><td>Regrouper la commande</td></tr>
+<tr><td><span class="chip" style="background: #2A2A2A; color: #929292">Modéré</span></td><td class="mono">XXXX-XXX</td><td>[Désignation normalisée]</td><td>MAG_02</td><td>XX j</td><td>XX j</td><td>Suivi rapproché</td></tr>
+</tbody>
+</table>
+</div>
+<div style="padding: 12px 20px; border-top: 1px solid #353535; font-size: 12px; color: #929292">Couverture = stock disponible ÷ conso. moyenne/jour · alerte si couverture &lt; délai fournisseur · <a href="Controle.html">voir toutes (XX)</a></div>
+</section>
+<div style="flex: 5 1 320px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<section class="card" style="padding: 0">
+<h2 style="margin: 0; padding: 16px 20px; font-size: 16px; border-bottom: 1px solid #353535">Par magasin</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width: 28%">Magasin</th><th scope="col" style="width: 24%">Valeur stock</th><th scope="col" style="width: 20%">Alertes</th><th scope="col" style="width: 28%">Dormant</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 10px; font-weight: 600; border-top: 1px solid #353535; background: #1E1E1E">MAG_01</th><td>XX k€</td><td>X</td><td>X XXX €</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 10px; font-weight: 600; border-top: 1px solid #353535; background: #1E1E1E">MAG_02</th><td>XX k€</td><td>X</td><td>X XXX €</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 10px; font-weight: 600; border-top: 1px solid #353535; background: #1E1E1E">MAG_03</th><td>XX k€</td><td>X</td><td>X XXX €</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-size: 16px">Qualité des données</h2><span class="chip" style="background: #3C2F27; color: #F59A5B">XX anomalies</span></div>
+<ul style="margin: 12px 0 0; padding-left: 18px; font-size: 13px; color: #CECECE; display: flex; flex-direction: column; gap: 6px">
+<li>X stocks négatifs exclus des calculs</li><li>XX libellés rapprochés (« Plaq. AV » → …)</li><li>X références orphelines</li>
+</ul>
+<a href="Controle.html" style="display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 600">Ouvrir le rapport</a>
+</section>
+<section class="card">
+<h2 style="margin: 0; font-size: 16px">Économies estimées</h2>
+<div style="font-size: 26px; font-weight: 700; margin-top: 8px">X XXX €</div>
+<div style="font-size: 13px; color: #929292; margin-top: 4px">transferts validés vs achat neuf, coût de transfert déduit</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+
+</body>
+</html>
