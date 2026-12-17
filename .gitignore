@@ -1,7 +1,20 @@
 .env
 .env.*
+# Fichiers .env.example non secrets : versionnés (§9.7), seules des valeurs vides.
+!.env.example
 node_modules/
 dist/
 __pycache__/
 .venv/
 .DS_Store
+
+# Données du sujet (jamais dans ce dépôt public, cf. spécification §6.1) :
+# les CSV restent dans backend/data/ (ignorés par backend/.gitignore).
+STOCK-IA_Dataset*.zip
+*Zone.Identifier*
+
+# Fichiers locaux d'audit et de contrôle
+*.txt.tmp
+
+# Jay (empreinte locale)
+Jay/

@@ -1,0 +1,260 @@
+/**
+ * STOCK-IA — API REST Express (§9.5).
+ * Validation des entrées (zod), erreurs centralisées, traçabilité systématique.
+ * Le front ne calcule rien : chaque réponse de calcul porte dateDonnees,
+ * sources et calcul (règle 4).
+ */
+
+import cors from 'cors';
+import express, { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
+
+import { config } from './config.js';
+import { JeuDonnees, RapportQualite, StatutValidation } from './domain/types.js';
+import {
+  RegistreValidations,
+  calculerAlertes,
+  calculerDormants,
+  calculerPrevisions,
+  executerCascade,
+} from './domain/moteurs.js';
+import { rechercherPieces, resoudreEquivalences } from './domain/refs.js';
+import { creerClientOreus } from './ai/oreus.js';
+import { traiterQuestion } from './ai/router.js';
+
+export interface ContexteApp {
+  jeu: JeuDonnees;
+  rapport: RapportQualite;
+  source: 'csv' | 'postgres' | 'vide';
+  registre?: RegistreValidations;
+}
+
+const schemaCascade = z.object({
+  magasin: z.string().min(1),
+  reference: z.string().min(1).optional(),
+  vehicule: z.string().min(1).optional(),
+  recherche: z.string().min(1).optional(),
+  quantite: z.number().int().positive().max(100_000),
+});
+
+const schemaValidation = z.object({
+  type: z.enum(['transfert', 'achat', 'redistribution', 'autre']),
+  cible: z.string().min(1),
+  idPiece: z.string().min(1).nullable().optional(),
+  quantite: z.number().int().positive().max(100_000),
+  utilisateur: z.string().min(1),
+  commentaire: z.string().max(2000).nullable().optional(),
+  coutEstime: z.number().nonnegative().nullable().optional(),
+  delaiJours: z.number().int().nonnegative().nullable().optional(),
+  recommandation: z.unknown().optional(),
+});
+
+const schemaDecision = z.object({
+  id: z.number().int().positive(),
+  statut: z.enum(['validee', 'refusee']),
+  utilisateur: z.string().min(1),
+  commentaire: z.string().max(2000).optional(),
+});
+
+const schemaAssistant = z.object({
+  question: z.string().min(1).max(2000),
+  magasin: z.string().min(1).optional(),
+});
+
+class ErreurApi extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export function creerApp(contexte: ContexteApp): express.Express {
+  const app = express();
+  const clientOreus = creerClientOreus();
+  const registre = contexte.registre ?? new RegistreValidations();
+
+  app.use(cors({ origin: config.corsOrigin }));
+  app.use(express.json({ limit: '1mb' }));
+
+  // ── GET /api/health ─────────────────────────────────────────
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({
+      statut: 'ok',
+      source: contexte.source,
+      dateDonnees: contexte.jeu.dateDonnees,
+      derniereDateMouvement: contexte.jeu.derniereDateMouvement,
+      magasins: contexte.jeu.magasins.length,
+      pieces: contexte.jeu.pieces.length,
+      fournisseurs: contexte.jeu.fournisseurs.length,
+      stocks: contexte.jeu.stocks.length,
+      mouvements: contexte.jeu.mouvements.length,
+      ia: {
+        cible: clientOreus.cible(),
+        llmConfigure: clientOreus.disponibilite(),
+      },
+    });
+  });
+
+  // ── POST /api/cascade ───────────────────────────────────────
+  app.post('/api/cascade', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaCascade.safeParse(req.body);
+      if (!parse.success) throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      const d = parse.data;
+      if (!d.reference && !d.vehicule && !d.recherche) {
+        throw new ErreurApi(400, 'Indiquez une reference, un vehicule ou une recherche.');
+      }
+      // Résolution véhicule → pièce : la cascade joue sur la référence trouvée
+      let reference = d.reference;
+      if (!reference && d.vehicule) {
+        const trouv = contexte.jeu.compatibilites.find((c) => c.idVehicule === d.vehicule);
+        reference = trouv?.idPiece ?? rechercheOuRejet(contexte.jeu, d.vehicule);
+      }
+      if (!reference && d.recherche) {
+        reference = rechercheOuRejet(contexte.jeu, d.recherche);
+      }
+      const resultat = executerCascade(contexte.jeu, {
+        idMagasin: d.magasin,
+        reference,
+        quantite: d.quantite,
+        vehicule: d.vehicule,
+        recherche: d.recherche,
+      });
+      res.json(resultat);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── GET /api/alertes ────────────────────────────────────────
+  app.get('/api/alertes', (req: Request, res: Response) => {
+    const magasin = typeof req.query['magasin'] === 'string' ? req.query['magasin'] : null;
+    const toutes = calculerAlertes(contexte.jeu);
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      alertes: magasin ? toutes.filter((a) => a.idMagasin === magasin) : toutes,
+    });
+  });
+
+  // ── GET /api/dormants ───────────────────────────────────────
+  app.get('/api/dormants', (req: Request, res: Response) => {
+    const seuilMois = Number(req.query['seuilMois'] ?? 12);
+    if (!Number.isFinite(seuilMois) || seuilMois <= 0) throw new ErreurApi(400, 'seuilMois invalide.');
+    const magasin = typeof req.query['magasin'] === 'string' ? req.query['magasin'] : null;
+    const dormants = calculerDormants(contexte.jeu, seuilMois, magasin);
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      seuilMois,
+      valeurTotaleImmobilisee: Math.round(dormants.reduce((a, d) => a + d.valeurImmobilisee, 0) * 100) / 100,
+      dormants,
+    });
+  });
+
+  // ── GET /api/previsions ─────────────────────────────────────
+  app.get('/api/previsions', (req: Request, res: Response) => {
+    const magasin = typeof req.query['magasin'] === 'string' ? req.query['magasin'] : null;
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      previsions: calculerPrevisions(contexte.jeu, magasin),
+    });
+  });
+
+  // ── GET /api/referentiel ────────────────────────────────────
+  app.get('/api/referentiel', (_req: Request, res: Response) => {
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      magasins: contexte.jeu.magasins,
+      fournisseurs: contexte.jeu.fournisseurs,
+      pieces: contexte.jeu.pieces,
+      equivalences: contexte.jeu.equivalences,
+      compatibilites: contexte.jeu.compatibilites,
+    });
+  });
+
+  // ── GET /api/recherche ──────────────────────────────────────
+  app.get('/api/recherche', (req: Request, res: Response) => {
+    const q = typeof req.query['q'] === 'string' ? req.query['q'] : '';
+    const occurences = rechercherPieces(contexte.jeu, q);
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      resultats: occurences.map((o) => ({
+        ...o,
+        equivalentes: resoudreEquivalences(contexte.jeu, o.idPiece),
+      })),
+    });
+  });
+
+  // ── GET /api/qualite ────────────────────────────────────────
+  app.get('/api/qualite', (_req: Request, res: Response) => {
+    res.json(contexte.rapport);
+  });
+
+  // ── POST /api/validations (création de proposition) ─────────
+  app.post('/api/validations', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaValidation.safeParse(req.body);
+      if (!parse.success) throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      const prop = registre.creerProposition(parse.data);
+      res.status(201).json({ ...prop, dateDonnees: contexte.jeu.dateDonnees });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── POST /api/validations/decision (F7 : acte humain) ───────
+  app.post('/api/validations/decision', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaDecision.safeParse(req.body);
+      if (!parse.success) throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      const prop = registre.decider(parse.data.id, parse.data.statut, parse.data.utilisateur, parse.data.commentaire);
+      res.json({ ...prop, dateDonnees: contexte.jeu.dateDonnees });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── GET /api/validations?statut= ────────────────────────────
+  app.get('/api/validations', (req: Request, res: Response) => {
+    const statut = typeof req.query['statut'] === 'string' ? (req.query['statut'] as StatutValidation) : undefined;
+    if (statut && !['proposee', 'validee', 'refusee'].includes(statut)) {
+      throw new ErreurApi(400, 'statut invalide (proposee | validee | refusee).');
+    }
+    res.json({
+      dateDonnees: contexte.jeu.dateDonnees,
+      propositions: registre.lister(statut),
+      journal: registre.journal(),
+    });
+  });
+
+  // ── POST /api/assistant ─────────────────────────────────────
+  app.post('/api/assistant', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaAssistant.safeParse(req.body);
+      if (!parse.success) throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      const reponse = await traiterQuestion(contexte.jeu, clientOreus, {
+        texte: parse.data.question,
+        idMagasin: parse.data.magasin,
+      });
+      res.json(reponse);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── Erreurs centralisées ────────────────────────────────────
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof ErreurApi) {
+      res.status(err.status).json({ erreur: err.message });
+      return;
+    }
+    console.error('[STOCK-IA] erreur interne', err);
+    res.status(500).json({ erreur: 'Erreur interne du serveur.' });
+  });
+
+  return app;
+}
+
+function rechercheOuRejet(jeu: JeuDonnees, texte: string): string {
+  const occ = rechercherPieces(jeu, texte);
+  if (occ.length === 0) throw new ErreurApi(404, `Aucune pièce trouvée pour « ${texte} » dans le référentiel.`);
+  return occ[0]!.idPiece;
+}
