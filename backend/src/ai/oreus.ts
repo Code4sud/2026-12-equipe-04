@@ -65,6 +65,8 @@ export interface ClientOreus {
   disponibilite(): boolean;
   /** Cible effectivement utilisée, pour l'affichage de transparence. */
   cible(): string;
+  /** `agent` (instructions côté Oreus) ou `modele` (consigne envoyée). */
+  mode(): ModeOreus;
   /**
    * Reformule un bloc de résultats calculés en français courant.
    * Le rédacteur ne peut ajouter aucun chiffre : sa sortie est vérifiée contre
@@ -88,31 +90,58 @@ export interface ConfigOreus {
   base: string;
   /** Opt-in explicite aux extra AI tokens (en-tête Oreus dédié). */
   extraAiToken: boolean;
+  /**
+   * Vrai quand on parle à un AGENT Oreus (`OREUS_AGENT` renseigné) plutôt
+   * qu'à un modèle brut. Deux différences de contrat, vérifiées sur la
+   * plateforme :
+   *  - ses instructions système sont celles de l'agent (côté Oreus) : on ne
+   *    renvoie pas de message `system`, que l'endpoint agent rejette
+   *    (« Model provider request failed ») ;
+   *  - l'identifiant d'agent s'obtient sur `GET /models` avec la clé agent
+   *    (ex. `hackathon-team-4.stockia.1`), et se passe dans `model`.
+   *  Absent = mode modèle (compatibilité des configurations déjà construites).
+   */
+  agent?: boolean;
 }
 
 export function lireConfigOreus(env: NodeJS.ProcessEnv = process.env): ConfigOreus {
+  // `OREUS_AGENT` : nom lisible de l'agent (ex. `StockIA`), ou son id complet.
+  // Un id complet (`equipe.stockia.1`) est utilisé tel quel ; un simple nom
+  // est résolu par `GET /models` au premier appel (cf. resoudreAgent).
+  const agentBrut = (env['OREUS_AGENT'] ?? '').trim();
+  const modeleBrut = (env['OREUS_MODEL'] ?? '').trim();
   return {
     cleApi: (env['OREUS_API_KEY'] ?? env['OREUS_TOKEN'] ?? '').trim() || null,
-    modele: (env['OREUS_MODEL'] ?? '').trim() || null,
+    // En mode agent, l'agent lui-même tient lieu de `model` dans la requête.
+    modele: agentBrut || modeleBrut || null,
     base: (env['OREUS_API_BASE'] ?? '').trim() || BASE_DEFAUT,
     extraAiToken: (env['OREUS_EXTRA_AI_TOKEN'] ?? '').toLowerCase() === 'true',
+    agent: Boolean(agentBrut),
   };
 }
 
+/** Mode d'appel Oreus : un modèle brut (`modele`) ou un agent configuré côté
+ *  Oreus (`agent`). */
+export type ModeOreus = 'modele' | 'agent';
+
 /** Messages envoyés au rédacteur : consigne système unique (prompt.ts) et bloc
  *  calculé, rien d'autre. La consigne vit dans `prompt.ts` pour être recopiée
- *  telle quelle dans un agent Oreus sans divergence avec le code. */
+ *  telle quelle dans un agent Oreus sans divergence avec le code.
+ *
+ *  En mode AGENT, la consigne est déjà portée par l'agent côté Oreus : le
+ *  message `system` est OMIS (l'endpoint agent le rejette : « Model provider
+ *  request failed »). Seul le bloc calculé part, dans un message `user`. */
 export function construireMessages(
   question: string,
-  bloc: BlocCalcule
+  bloc: BlocCalcule,
+  mode: ModeOreus = 'modele'
 ): Array<{ role: 'system' | 'user'; content: string }> {
-  return [
-    { role: 'system', content: PROMPT_SYSTEME },
-    {
-      role: 'user',
-      content: `Question de l'utilisateur : ${question}\n\nRésultats calculés (seule source autorisée) :\n${JSON.stringify(bloc, null, 2)}`,
-    },
-  ];
+  const messageUtilisateur = {
+    role: 'user' as const,
+    content: `Question de l'utilisateur : ${question}\n\nRésultats calculés (seule source autorisée) :\n${JSON.stringify(bloc, null, 2)}`,
+  };
+  if (mode === 'agent') return [messageUtilisateur];
+  return [{ role: 'system', content: PROMPT_SYSTEME }, messageUtilisateur];
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -237,6 +266,60 @@ interface RequeteChat {
 interface ReponseChat {
   choices?: Array<{ message?: { content?: string } }>;
   error?: { message?: string; type?: string; code?: string };
+  /** L'endpoint agent renvoie parfois HTTP 200 avec une erreur dans le texte
+   *  du message (constaté : « Model provider request failed »). */
+  message?: string;
+}
+
+/** Contenu renvoyé par l'agent qui est en réalité une panne du fournisseur
+ *  (HTTP 200, sans usage de tokens). Reconnu pour ne pas le présenter comme
+ *  une réponse rédigée. */
+export const EST_PANNE_FOURNISSEUR = /^model provider request failed\.?$/i;
+
+/** GET /models avec la clé d'agent : rend l'unique identifiant d'agent.
+ *  Constaté sur la plateforme : avec une clé agent, `data[]` contient un seul
+ *  élément (`<equipe>.<agent>.<n>`), quel que soit le nom passé dans `model`. */
+export async function listerAgentsOreus(
+  config: Pick<ConfigOreus, 'cleApi' | 'base'>
+): Promise<{ ok: true; ids: string[] } | { ok: false; raison: string }> {
+  if (!config.cleApi) return { ok: false, raison: 'Clé Oreus absente.' };
+  try {
+    const reponse = await fetch(`${config.base.replace(/\/$/, '')}/models`, {
+      headers: { authorization: `Bearer ${config.cleApi}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!reponse.ok) return { ok: false, raison: `HTTP ${reponse.status} sur /models` };
+    const corps = (await reponse.json()) as { data?: Array<{ id?: string }> };
+    const ids = (corps.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return { ok: false, raison: '/models ne renvoie aucun agent pour cette clé.' };
+    return { ok: true, ids };
+  } catch (e) {
+    return { ok: false, raison: `Appel /models en échec (${(e as Error).message})` };
+  }
+}
+
+/** Résout l'identifiant à passer dans `model` quand `OREUS_AGENT` porte un
+ *  NOM (« StockIA ») et non un identifiant complet. Un id complet (avec un
+ *  point) est gardé tel quel ; un nom est cherché parmi les ids renvoyés par
+ *  `GET /models`, en correspondance exacte ou par fragment (« stockia »). */
+export async function resoudreModeleOreus(
+  config: ConfigOreus
+): Promise<{ ok: true; modele: string } | { ok: false; raison: string }> {
+  if (!config.modele) return { ok: false, raison: 'Model absent.' };
+  // Un id complet d'agent contient déjà un point (equipe.agent.n) : rien à faire.
+  if (!config.agent || config.modele.includes('.')) return { ok: true, modele: config.modele };
+
+  const liste = await listerAgentsOreus(config);
+  if (!liste.ok) return { ok: false, raison: liste.raison };
+  const cherche = config.modele.toLowerCase();
+  const exact = liste.ids.find((id) => id.toLowerCase() === cherche);
+  if (exact) return { ok: true, modele: exact };
+  const fragment = liste.ids.find((id) => id.toLowerCase().includes(cherche));
+  if (fragment) return { ok: true, modele: fragment };
+  return {
+    ok: false,
+    raison: `Aucun agent nommé « ${config.modele} » parmi [${liste.ids.join(', ')}].`,
+  };
 }
 
 /** Issue d'un appel chat completions : texte du modèle, ou motif de repli.
@@ -264,9 +347,15 @@ export async function appelerChatCompletions(
   bloc: BlocCalcule
 ): Promise<IssueChat> {
   if (!config.cleApi || !config.modele) return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
+  const mode: ModeOreus = config.agent ? 'agent' : 'modele';
+  // En mode agent, `OREUS_AGENT` peut porter un nom (« StockIA ») : on résout
+  // l'identifiant complet d'agent (equipe.agent.n) avant l'appel.
+  const modele = await resoudreModeleOreus(config);
+  if (!modele.ok) return { ok: false, raison: modele.raison, definitive: true };
+
   const corps: RequeteChat = {
-    model: config.modele,
-    messages: construireMessages(question, bloc),
+    model: modele.modele,
+    messages: construireMessages(question, bloc, mode),
     temperature: 0.2,
     stream: false,
   };
@@ -281,19 +370,22 @@ export async function appelerChatCompletions(
     method: 'POST',
     headers: entetes,
     body: JSON.stringify(corps),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!reponse.ok) {
-    // 422 budget_exceeded, 401/403 clé, 409 extra AI tokens, 429/502…
+    // 422 budget_exceeded, 401/403 clé, 404 agent inconnu, 409 extra AI tokens…
     let motif = `HTTP ${reponse.status}`;
     let typeErreur = '';
     try {
       const corpsErreur = (await reponse.json()) as ReponseChat;
-      const type = corpsErreur.error?.type ?? '';
-      const message = corpsErreur.error?.message ?? '';
+      const type = corpsErreur.error?.type ?? corpsErreur.error?.code ?? '';
+      const message =
+        corpsErreur.error?.message ?? corpsErreur.message ?? '';
       typeErreur = type;
       if (type === 'budget_exceeded' || message.includes('Budget has been exceeded')) {
         motif = `budget Oreus épuisé (HTTP ${reponse.status}) : ${message || 'Max budget atteint'}`.trim();
+      } else if (typeErreur === 'AGENT_NOT_FOUND' || message.includes('Agent not found')) {
+        motif = `agent Oreus introuvable (HTTP ${reponse.status}) pour le modèle « ${modele.modele} ».`;
       } else if (message || type) {
         motif = `${type || 'erreur'} (HTTP ${reponse.status})${message ? ` : ${message}` : ''}`.slice(0, 240);
       }
@@ -310,6 +402,14 @@ export async function appelerChatCompletions(
   const texte = donnees.choices?.[0]?.message?.content;
   if (typeof texte !== 'string' || texte.trim().length === 0) {
     return { ok: false, raison: 'Réponse Oreus vide (aucun contenu dans choices[0].message.content).' };
+  }
+  // L'endpoint agent renvoie parfois HTTP 200 avec « Model provider request
+  // failed » dans le contenu : c'est une panne fournisseur, pas une phrase.
+  if (EST_PANNE_FOURNISSEUR.test(texte.trim())) {
+    return {
+      ok: false,
+      raison: 'Panne fournisseur Oreus (model provider request failed), réponse non exploitable.',
+    };
   }
   return { ok: true, texte: texte.trim() };
 }
@@ -339,9 +439,12 @@ export function creerClientOreus(
   return {
     disponibilite: () => configure,
     cible: () =>
-      configure
-        ? `Oreus Inference API (${config.base}, modèle ${config.modele})`
-        : 'Réformulateur local (Oreus non configuré)',
+      !configure
+        ? 'Réformulateur local (Oreus non configuré)'
+        : config.agent
+          ? `Agent Oreus « ${config.modele} » (${config.base})`
+          : `Oreus Inference API (${config.base}, modèle ${config.modele})`,
+    mode: () => (config.agent ? 'agent' : 'modele'),
     async reformuler(question: string, bloc: BlocCalcule): Promise<ResultatReformulation> {
       if (!configure) {
         return {

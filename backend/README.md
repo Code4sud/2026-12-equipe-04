@@ -134,6 +134,16 @@ Inference API** (règle 3 : plateforme et SDK Oreus uniquement, aucune autre IA)
   locale déterministe. Aucune estimation, aucun chiffre invérifiable.
 - **Refus explicite** hors périmètre : jamais d'estimation, réponse 100 %
   déterministe sans envoi au modèle.
+- **Deux modes** (même endpoint `chat/completions`) :
+  - *agent* (`OREUS_AGENT` renseigné, ex. `StockIA`) : l'agent Oreus porte la
+    consigne système (côté Oreus) ; le nom est résolu en id d'agent
+    (`<equipe>.<agent>.<n>`) par `GET /models` avec la clé agent, puis passé dans
+    `model`. Le message `system` est **omis** (l'endpoint agent le rejette :
+    « Model provider request failed ») ;
+  - *modèle* (`OREUS_MODEL` seul) : la consigne système de `src/ai/prompt.ts`
+    est envoyée en message `system`, comme avant.
+  Le mode agent est sélectionné automatiquement dès que `OREUS_AGENT` est non
+  vide ; sans lui, `OREUS_MODEL` sert de modèle brut.
 - **Réversibilité** : tout l'appel Oreus est isolé dans `src/ai/oreus.ts`
   (endpoint unique `chat/completions`). Sans clé configurée, la chaîne passe en
   reformulation locale, sans perte de fonctionnalité.
@@ -284,7 +294,8 @@ ne demande aucune refonte.
 | `DATA_SOURCE` | `auto` (PostgreSQL → CSV), `csv`, `postgres` | `auto` |
 | `FALLBACK_DATE_DONNEES` | Date de secours si les CSV n'en portent pas | `2026-12-15` |
 | `OREUS_API_KEY` | Clé API Bearer de l'Oreus Inference API | (secret, `.env` uniquement) |
-| `OREUS_MODEL` | Modèle appelé ou id d'agent | `mon-modele-agno` |
+| `OREUS_AGENT` | Agent Oreus (nom lisible résolu via `GET /models`, ou id complet). Renseigné = mode agent : ses instructions sont côté Oreus, le backend n'envoie pas de message `system`. Vide = mode modèle brut. | (vide) |
+| `OREUS_MODEL` | Modèle appelé (mode modèle brut, quand `OREUS_AGENT` est vide) | `mon-modele-agno` |
 | `OREUS_API_BASE` | URL de base de l'Inference API | `https://app.oreus.ai/api/v1/external/inference` |
 | `OREUS_EXTRA_AI_TOKEN` | Opt-in extra AI tokens (`true`/`false`) | `false` |
 

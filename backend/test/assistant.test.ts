@@ -55,6 +55,124 @@ describe('configuration Oreus (règle 3 : plateforme unique)', () => {
     const config = lireConfigOreus({ OREUS_TOKEN: 'cle2', OREUS_MODEL: 'm' } as NodeJS.ProcessEnv);
     expect(config.cleApi).toBe('cle2');
   });
+
+  it('OREUS_AGENT bascule en mode agent : l\'agent tient lieu de model', () => {
+    const config = lireConfigOreus({
+      OREUS_API_KEY: 'cle',
+      OREUS_MODEL: 'qwen3.6-35b-a3b',
+      OREUS_AGENT: 'StockIA',
+    } as NodeJS.ProcessEnv);
+    expect(config.agent).toBe(true);
+    expect(config.modele).toBe('StockIA');
+  });
+
+  it('sans OREUS_AGENT : mode modèle, OREUS_MODEL est conservé', () => {
+    const config = lireConfigOreus({
+      OREUS_API_KEY: 'cle',
+      OREUS_MODEL: 'qwen3.6-35b-a3b',
+    } as NodeJS.ProcessEnv);
+    expect(config.agent).toBe(false);
+    expect(config.modele).toBe('qwen3.6-35b-a3b');
+  });
+});
+
+describe('mode agent Oreus (instructions côté Oreus)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('messages : en mode agent, AUCUN message system n\'est envoyé (rejeté par l\'endpoint)', () => {
+    const messages = construireMessages('Question ?', bloc, 'agent');
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.role).toBe('user');
+    expect(messages[0]!.content).toContain('756.00');
+  });
+
+  it('messages : en mode modèle, la consigne système complète est conservée', () => {
+    const messages = construireMessages('Question ?', bloc, 'modele');
+    expect(messages).toHaveLength(2);
+    expect(messages[0]!.role).toBe('system');
+  });
+
+  it('un id d\'agent complet (equipe.agent.n) est utilisé tel quel, sans appeler /models', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'ok' } }] }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const issue = await appelerChatCompletions(
+      {
+        cleApi: 'cle',
+        modele: 'hackathon-team-4.stockia.1',
+        base: 'https://ia.oreus.test/v1',
+        extraAiToken: false,
+        agent: true,
+      },
+      'Question ?',
+      bloc
+    );
+    expect(issue.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const corps = JSON.parse(
+      String((fetchSpy.mock.calls[0] as unknown as [string, RequestInit])[1].body)
+    ) as { model: string; messages: Array<{ role: string }> };
+    expect(corps.model).toBe('hackathon-team-4.stockia.1');
+    expect(corps.messages.every((m) => m.role !== 'system')).toBe(true);
+  });
+
+  it('un nom d\'agent (« StockIA ») est résolu via GET /models puis appelé', async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [{ id: 'hackathon-team-4.stockia.1' }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: 'ok' } }] }),
+      });
+    vi.stubGlobal('fetch', fetchSpy);
+    const issue = await appelerChatCompletions(
+      { cleApi: 'cle', modele: 'StockIA', base: 'https://ia.oreus.test/v1', extraAiToken: false, agent: true },
+      'Question ?',
+      bloc
+    );
+    expect(issue.ok).toBe(true);
+    const [url1] = fetchSpy.mock.calls[0] as unknown as [string];
+    expect(url1).toBe('https://ia.oreus.test/v1/models');
+    const corps = JSON.parse(
+      String((fetchSpy.mock.calls[1] as unknown as [string, RequestInit])[1].body)
+    ) as { model: string };
+    expect(corps.model).toBe('hackathon-team-4.stockia.1');
+  });
+
+  it('un HTTP 200 avec « Model provider request failed » est une panne, pas une réponse', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'Model provider request failed' } }] }),
+    })));
+    const issue = await appelerChatCompletions(
+      { cleApi: 'cle', modele: 'equipe.stockia.1', base: 'https://ia.oreus.test/v1', extraAiToken: false, agent: true },
+      'Question ?',
+      bloc
+    );
+    expect(issue.ok).toBe(false);
+    if (!issue.ok) expect(issue.raison).toContain('Panne fournisseur');
+  });
+
+  it('AGENT_NOT_FOUND est remonté avec un motif clair', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'AGENT_NOT_FOUND', message: ['Agent not found'] }),
+    })));
+    const issue = await appelerChatCompletions(
+      { cleApi: 'cle', modele: 'equipe.inconnu.1', base: 'https://ia.oreus.test/v1', extraAiToken: false, agent: true },
+      'Question ?',
+      bloc
+    );
+    expect(issue.ok).toBe(false);
+    if (!issue.ok) expect(issue.raison).toContain('agent Oreus introuvable');
+  });
 });
 
 describe('construction des messages au rédacteur (§7.2)', () => {
