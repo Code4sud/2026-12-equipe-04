@@ -145,7 +145,7 @@ export function Cascade() {
         setEnValidation(false);
       }
     },
-    [resultat],
+    [resultat, propositionId],
   );
 
   return (
