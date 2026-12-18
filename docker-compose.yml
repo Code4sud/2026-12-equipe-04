@@ -69,10 +69,11 @@ services:
   # Front de démonstration : l'équipe frontend remplace ce service par le
   # build React + Vite réel (image ou nginx:alpine servant dist/).
   front:
-    image: nginx:1.27-alpine
-    volumes:
-      - ./infra/nginx/front-placeholder.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./infra/nginx/public-placeholder:/usr/share/nginx/html:ro
+    # Build React + Vite → nginx statique (voir frontend/Dockerfile).
+    # Remplace l'ancien placeholder nginx : le vrai front est servi ici.
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     networks: [stockia]
 
   # Ingress : une seule porte d'entrée HTTP (8080 sur l'hôte)
