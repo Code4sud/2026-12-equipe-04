@@ -1,0 +1,18 @@
+
+===== backend/data =====
+groupes d'equivalence : 1682 | tailles : 1=1443  2=238  >2=1 (max 4)
+codes -EQn presents en stock : 1 | relis a une autre piece via id_equivalence : 1
+   OK exemples : ['0799-00057-EQ1']
+   0799-00057-EQ1 : souche 0799-00057 PRESENT en stock | groupe d'equivalence = ['0799-00057', '0799-00057-EQ1']
+pieces en stock ayant au moins une equivalence stockee ailleurs : 4 / 7560 (0.1%)
+（rappel) designation generees 'Piece Divers' : 3038 / 10240
+
+===== backend/data-fictif =====
+groupes d'equivalence : 598 | tailles : 1=183  2=269  >2=146 (max 7)
+codes -EQn presents en stock : 305 | relis a une autre piece via id_equivalence : 305
+   OK exemples : ['0111-00358-EQ1', '0112-00209-EQ1', '0113-00898-EQ1']
+   0111-00358-EQ1 : souche 0111-00358 PRESENT en stock | groupe d'equivalence = ['0111-00358', '0111-00358-EQ1']
+   0112-00209-EQ1 : souche 0112-00209 PRESENT en stock | groupe d'equivalence = ['0112-00209', '0112-00209-EQ1']
+   0113-00898-EQ1 : souche 0113-00898 PRESENT en stock | groupe d'equivalence = ['0113-00898', '0113-00898-EQ1']
+pieces en stock ayant au moins une equivalence stockee ailleurs : 633 / 1162 (54.5%)
+（rappel) designation generees 'Piece Divers' : 0 / 2661
