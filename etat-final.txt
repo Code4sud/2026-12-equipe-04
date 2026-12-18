@@ -1,0 +1,10 @@
+===STATUS===
+===LOG===
+666a8f6 chore: nettoyage des fichiers temporaires de debug et de bench
+de00e5f feat(ai): tool-calling sur la question libre et source affirmable du pre-contexte
+1a5bf18 feat(ai): intention stock - quantites disponibles par famille de pieces
+===REMOTE===
+666a8f6 chore: nettoyage des fichiers temporaires de debug et de bench
+===UNTRACKED===
+===TEMP===
+===FIN===
