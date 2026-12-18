@@ -52,6 +52,7 @@ interface AssistantApi {
   dateDonnees: string;
   iaUtilisee?: boolean;
   iaCible?: string;
+  iaRaisonRepli?: string | null;
   refus?: string;
 }
 
@@ -218,16 +219,26 @@ export function postReception(requete: RequeteReception): Promise<Reception> {
     : apiPost<Reception>("api/receptions", requete);
 }
 
-/** POST /api/assistant — question en français courant, réponse sourcée (§7). */
+/** POST /api/assistant — question en français courant, réponse sourcée (§7).
+ *  Le magasin du périmètre est transmis pour cadrer le calcul ; la réponse
+ *  structurée (titre, chiffres, calcul, sources, date) vient telle quelle de
+ *  l'API, avec sa provenance (LLM Oreus ou repli local). */
 export function postAssistant(requete: AssistantRequete): Promise<AssistantReponse> {
   if (USE_MOCKS) return attend(mocks.getAssistantReponse(requete.question));
-  return apiPost<AssistantApi>("api/assistant", { question: requete.question }).then((r) => ({
+  return apiPost<AssistantApi>("api/assistant", {
+    question: requete.question,
+    ...(requete.magasin ? { magasin: requete.magasin } : {}),
+  }).then((r) => ({
     reponse: r.reponse,
+    ...(r.titre ? { titre: r.titre } : {}),
     chiffres: (r.chiffres ?? []).map((c) => `${c.libelle} : ${c.valeur}`),
     sources: r.sources ?? [],
     dateDonnees: r.dateDonnees,
     calculs: r.calcul ?? [],
     ...(r.refus ? { horsPerimetre: true } : {}),
+    ...(r.iaUtilisee !== undefined ? { iaUtilisee: r.iaUtilisee } : {}),
+    ...(r.iaCible ? { iaCible: r.iaCible } : {}),
+    ...(r.iaRaisonRepli !== undefined ? { iaRaisonRepli: r.iaRaisonRepli } : {}),
   }));
 }
 

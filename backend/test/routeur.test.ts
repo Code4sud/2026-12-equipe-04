@@ -166,4 +166,30 @@ describe('réponse du routeur : traçabilité et repli', () => {
     expect(r.iaUtilisee).toBe(false);
     expect(r.chiffres).toHaveLength(0);
   });
+
+  it('cascade sur une référence introuvable : refus explicite, pas de pièce arbitraire', async () => {
+    const client = creerClientOreus({} as NodeJS.ProcessEnv);
+    // Question dans le périmètre (« cascade ») mais référence inconnue du
+    // référentiel : auparavant le routeur retombait sur jeu.pieces[0].
+    const r = await traiterQuestion(jeu, client, {
+      texte: 'Lance une cascade pour la reference ZZZZ-99999',
+    });
+    expect(r.refus).toBeTruthy();
+    expect(r.titre).toBe('Référence introuvable');
+    expect(r.chiffres).toHaveLength(0);
+    expect(r.calcul).toHaveLength(0);
+    expect(r.iaUtilisee).toBe(false);
+  });
+
+  it('le texte de repli reste borné même avec 188 références dormantes', async () => {
+    const client = creerClientOreus({} as NodeJS.ProcessEnv);
+    const r = await traiterQuestion(jeu, client, {
+      texte: "Combien d'argent dort dans mon magasin depuis plus d'un an ?",
+      idMagasin: 'MAG_02',
+    });
+    expect(r.reponse.length).toBeLessThan(1500);
+    expect(r.reponse).toContain(r.dateDonnees);
+    // le détail structuré reste complet côté chiffres
+    expect(r.chiffres.length).toBeGreaterThan(0);
+  });
 });

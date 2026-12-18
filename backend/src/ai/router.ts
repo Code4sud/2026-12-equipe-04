@@ -45,6 +45,17 @@ type Intention =
 const sansAccents = (s: string): string =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+/** Liste lisible et BORNÉE, sans décompte : un « et 185 autres » serait un
+ *  nombre qui ne figure dans aucun calcul affiché. Sans borne, les 188
+ *  références dormantes d'un magasin étaient déversées dans la réponse
+ *  (8 400 caractères pour une seule phrase). Le détail complet reste dans la
+ *  réponse structurée. */
+function listeCourte(elements: string[], max = 5): string {
+  if (elements.length === 0) return 'aucune';
+  if (elements.length <= max) return elements.join(', ');
+  return `${elements.slice(0, max).join(', ')} ; autres références au détail ci-dessous`;
+}
+
 /**
  * Identification de l'intention et des paramètres (magasin, pièce, période).
  * Déterministe et lisible : mots-clés explicites, aucune dépendance au LLM.
@@ -241,6 +252,10 @@ export async function traiterQuestion(
     return limite ? out.slice(0, limite) : out;
   };
 
+  // Référence introuvable en cascade : refus explicite plutôt qu'un repli sur
+  // `jeu.pieces[0]`, qui faisait répondre sur une pièce sans rapport.
+  let refusCascade: string | null = null;
+
   const bloc = ((): BlocCalcule => {
     switch (intention) {
       case 'dormants': {
@@ -258,7 +273,7 @@ export async function traiterQuestion(
           ],
           calcul: [
             `valeurImmobilisee = pmp × quantité pour chaque référence sans sortie depuis ≥ 12 mois.`,
-            `Références retenues : ${dormants.map((d) => d.idPiece).join(', ') || 'aucune'}.`,
+            `Références retenues : ${listeCourte(dormants.map((d) => d.idPiece), 5)}.`,
           ],
           sources: dormants.slice(0, 1).flatMap((d) => d.sources),
           dateDonnees: jeu.dateDonnees,
@@ -368,10 +383,26 @@ export async function traiterQuestion(
         const trouvee = rechercherPieces(jeu, question.texte).filter(
           (o) => !categorie || o.categorie === categorie
         )[0];
-        const piece = trouvee?.idPiece ?? jeu.pieces[0]!.idPiece;
-        const resultat = executerCascade(jeu, { idMagasin: magasin, reference: piece, quantite: 1 });
+        // Aucune pièce reconnue : on refuse plutôt que de lancer la cascade sur
+        // `jeu.pieces[0]` (n'importe quelle pièce du référentiel), ce qui
+        // produisait une réponse juste mais sans rapport avec la question.
+        if (!trouvee) {
+          refusCascade = `Aucune référence du référentiel ne correspond à « ${question.texte} ». Précisez une référence, une désignation ou un véhicule compatible.`;
+          return {
+            titre: 'Référence introuvable',
+            chiffres: [],
+            calcul: [],
+            sources: [],
+            dateDonnees: jeu.dateDonnees,
+          };
+        }
+        const resultat = executerCascade(jeu, {
+          idMagasin: magasin,
+          reference: trouvee.idPiece,
+          quantite: 1,
+        });
         return {
-          titre: `Cascade d'approvisionnement ${magasin} · ${piece}`,
+          titre: `Cascade d'approvisionnement ${magasin} · ${trouvee.idPiece}`,
           chiffres: resultat.niveaux.map((n) => ({
             libelle: `Niveau ${n.niveau} (${n.resultat})`,
             valeur: n.detail,
@@ -401,6 +432,22 @@ export async function traiterQuestion(
       }
     }
   })();
+
+  // Référence introuvable : refus explicite, jamais d'estimation ni de pièce
+  // de repli. Aucun contenu n'est envoyé au rédacteur sur un refus (§7.2).
+  if (refusCascade) {
+    return {
+      reponse: refusCascade,
+      titre: 'Référence introuvable',
+      chiffres: [],
+      calcul: [],
+      sources: [],
+      dateDonnees: jeu.dateDonnees,
+      refus: refusCascade,
+      iaUtilisee: false,
+      iaCible: clientOreus.cible(),
+    };
+  }
 
   // Rédacteur unique (Oreus) : le texte vient du LLM si conforme, sinon la
   // reformulation locale déterministe prend le relais (jamais de chiffre inventé).

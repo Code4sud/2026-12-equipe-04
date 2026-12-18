@@ -55,6 +55,21 @@ import { indexerJeu } from './index.js';
 
 const source = (fichier: string, lignes: number[]): Source => ({ fichier, lignes });
 
+// ─────────────────────────────────────────────────────────────
+// Mémoïsation des moteurs (performance sur les CSV réels)
+// ─────────────────────────────────────────────────────────────
+// Les moteurs sont purs et déterministes : un même JeuDonnees rend les mêmes
+// alertes, les mêmes dormants (pour un seuil et un magasin donnés) et les
+// mêmes prévisions (pour un magasin donné). Sur les 10 000+ stocks réels,
+// `calculerPrevisions` coûte ~1,4 s à chaque appel : l'assistant, le tableau
+// de bord et le pilotage le redemandaient à chaque requête. Les WeakMap
+// suivent le cycle de vie du jeu (aucun cache ne fuit) ; une réinjection crée
+// un nouveau jeu, donc un cache neuf. Les résultats rendus ne doivent pas être
+// mutés par l'appelant (ils sont partagés).
+const cacheAlertes = new WeakMap<JeuDonnees, Alerte[]>();
+const cacheDormants = new WeakMap<JeuDonnees, Map<string, StockDormant[]>>();
+const cachePrevisions = new WeakMap<JeuDonnees, Map<string, Prevision[]>>();
+
 /**
  * Numéros de ligne (1-based) de la ligne de stock dans stocks_magasins.csv.
  * Accès indexé O(1) : sur les CSV réels (10 000+ stocks), un filtre linéaire
@@ -456,6 +471,8 @@ const CRITERES: Record<Criticite, string> = {
 };
 
 export function calculerAlertes(jeu: JeuDonnees): Alerte[] {
+  const deja = cacheAlertes.get(jeu);
+  if (deja) return deja;
   const alertes: Alerte[] = [];
   const idx = indexerJeu(jeu);
   for (const s of jeu.stocks) {
@@ -509,7 +526,9 @@ export function calculerAlertes(jeu: JeuDonnees): Alerte[] {
     });
   }
   const ordre: Record<Criticite, number> = { critique: 0, eleve: 1, modere: 2 };
-  return alertes.sort((a, b) => ordre[a.criticite] - ordre[b.criticite] || a.idMagasin.localeCompare(b.idMagasin));
+  alertes.sort((a, b) => ordre[a.criticite] - ordre[b.criticite] || a.idMagasin.localeCompare(b.idMagasin));
+  cacheAlertes.set(jeu, alertes);
+  return alertes;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -521,6 +540,15 @@ export function calculerDormants(
   seuilMois = 12,
   idMagasinFiltre: string | null = null
 ): StockDormant[] {
+  const cleCache = `${seuilMois}::${idMagasinFiltre ?? '*'}`;
+  let parCle = cacheDormants.get(jeu);
+  if (!parCle) {
+    parCle = new Map();
+    cacheDormants.set(jeu, parCle);
+  }
+  const deja = parCle.get(cleCache);
+  if (deja) return deja;
+
   const base = new Date(jeu.derniereDateMouvement ?? Date.now());
   const sortieParCle = new Map<string, string | null>();
   for (const m of jeu.mouvements) {
@@ -596,7 +624,9 @@ export function calculerDormants(
       dateDonnees: jeu.dateDonnees,
     });
   }
-  return dormants.sort((a, b) => b.valeurImmobilisee - a.valeurImmobilisee);
+  dormants.sort((a, b) => b.valeurImmobilisee - a.valeurImmobilisee);
+  parCle.set(cleCache, dormants);
+  return dormants;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -604,6 +634,15 @@ export function calculerDormants(
 // ─────────────────────────────────────────────────────────────
 
 export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | null = null): Prevision[] {
+  const cleCache = idMagasinFiltre ?? '*';
+  let parCle = cachePrevisions.get(jeu);
+  if (!parCle) {
+    parCle = new Map();
+    cachePrevisions.set(jeu, parCle);
+  }
+  const deja = parCle.get(cleCache);
+  if (deja) return deja;
+
   const base = new Date(jeu.derniereDateMouvement ?? Date.now());
   const idx = indexerJeu(jeu);
   const prev: Prevision[] = [];
@@ -654,7 +693,9 @@ export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | nu
     });
   }
   void base;
-  return prev.sort((a, b) => a.idMagasin.localeCompare(b.idMagasin) || a.idPiece.localeCompare(b.idPiece));
+  prev.sort((a, b) => a.idMagasin.localeCompare(b.idMagasin) || a.idPiece.localeCompare(b.idPiece));
+  parCle.set(cleCache, prev);
+  return prev;
 }
 
 /** Coefficient de variation des consommations mensuelles (dispersion). */

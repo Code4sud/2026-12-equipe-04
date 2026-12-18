@@ -410,13 +410,23 @@ export interface AssistantRequete {
   question: string;
   /** Contexte affiché dans la pastille « @ … » du panneau (page courante). */
   contexte?: string;
+  /** Magasin du périmètre courant, passé à l'API pour cadrer la réponse. */
+  magasin?: string;
 }
 
 export interface AssistantReponse extends Tracage {
   reponse: string;
+  /** Objet du bloc calculé (« Alertes de rupture classées par criticité »…). */
+  titre?: string;
   chiffres: string[];
   /** Refus explicite si hors périmètre ou donnée absente (§7.2). */
   horsPerimetre?: boolean;
+  /** Vrai si le texte a été rédigé par le LLM Oreus (false : repli local). */
+  iaUtilisee?: boolean;
+  /** Cible d'écriture réellement utilisée, pour la transparence (règle 4). */
+  iaCible?: string;
+  /** Motif du repli quand le LLM n'a pas rédigé (budget, clé, sortie non conforme…). */
+  iaRaisonRepli?: string | null;
 }
 
 /* ===== Synthèse du tableau de bord (`GET /api/synthese`) =====

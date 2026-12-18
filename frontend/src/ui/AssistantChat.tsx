@@ -70,6 +70,9 @@ export function AssistantChat({
             )}
             {t.reponse && (
               <div className="bulleBot">
+                {t.reponse.titre && !t.reponse.horsPerimetre && (
+                  <div className="chatTitre">{t.reponse.titre}</div>
+                )}
                 <div>{t.reponse.reponse}</div>
                 {t.reponse.chiffres.length > 0 && (
                   <ul className="chatChiffres">
@@ -99,6 +102,16 @@ export function AssistantChat({
                       <strong>Date des données</strong>{" "}
                       {formatDate(t.reponse.dateDonnees)}
                     </div>
+                    {t.reponse.iaUtilisee !== undefined && (
+                      <div>
+                        <strong>Rédaction</strong>{" "}
+                        {t.reponse.iaUtilisee
+                          ? "LLM Oreus"
+                          : `repli local déterministe${
+                              t.reponse.iaRaisonRepli ? ` (${t.reponse.iaRaisonRepli})` : ""
+                            }`}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

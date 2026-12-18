@@ -233,3 +233,161 @@ describe('client Oreus : repli, contrôle et transparence', () => {
     expect(entetes['x-oreus-allow-extra-ai-token']).toBeUndefined();
   });
 });
+
+describe('coupe-circuit Oreus (budget épuisé, clé refusée)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('un budget épuisé (422) ouvre le coupe-circuit : un seul appel réseau, pas deux', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        error: { type: 'budget_exceeded', message: 'Budget has been exceeded!' },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = creerClientOreus(
+      { OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv,
+      { cooldownMs: 60_000, maintenant: () => 1_000_000 }
+    );
+    const r1 = await client.reformuler('Question 1 ?', bloc);
+    const r2 = await client.reformuler('Question 2 ?', bloc);
+    expect(r1.viaLLM).toBe(false);
+    expect(r1.raisonRepli).toContain('budget');
+    expect(r2.viaLLM).toBe(false);
+    expect(r2.raisonRepli).toContain('Coupe-circuit');
+    // Un seul aller-retour réseau : la deuxième question n'a pas rappelé Oreus.
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('le coupe-circuit expire et le LLM est de nouveau appelé', async () => {
+    let instant = 1_000_000;
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: { type: 'unauthorized', message: 'clé invalide' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: 'MAG_02 détient 2 références pour 756.00 € (données du 2026-12-15).' } }],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = creerClientOreus(
+      { OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv,
+      { cooldownMs: 5_000, maintenant: () => instant }
+    );
+    expect((await client.reformuler('Q1 ?', bloc)).viaLLM).toBe(false);
+    instant += 10_000; // le coupe-circuit a expiré
+    expect((await client.reformuler('Q2 ?', bloc)).viaLLM).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('une erreur transitoire (429) n\'ouvre pas le coupe-circuit', async () => {
+    const fetchSpy = vi.fn(async () => ({ ok: false, status: 429, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = creerClientOreus(
+      { OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv,
+      { cooldownMs: 60_000, maintenant: () => 1_000_000 }
+    );
+    await client.reformuler('Q1 ?', bloc);
+    await client.reformuler('Q2 ?', bloc);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('cache des réformulations conformes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('même question, même bloc : un seul appel, texte identique (spécification §7.2)', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'MAG_02 détient 2 références pour 756.00 € (données du 2026-12-15).' } }],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = creerClientOreus({ OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv);
+    const r1 = await client.reformuler('Question ?', bloc);
+    const r2 = await client.reformuler('Question ?', bloc);
+    expect(r1.texte).toBe(r2.texte);
+    expect(r1.viaLLM).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('un bloc différent n\'est pas servi par le cache', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'MAG_02 détient 2 références pour 756.00 € (données du 2026-12-15).' } }],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = creerClientOreus({ OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv);
+    await client.reformuler('Question ?', bloc);
+    await client.reformuler('Question ?', { ...bloc, titre: 'Autre titre' });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('la date des données est toujours citée dans le texte (F5)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('si le rédacteur omet la date, elle est ajoutée : la réponse cite la date', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'MAG_02 détient 2 références pour 756.00 €.' } }],
+      }),
+    })));
+    const client = creerClientOreus({ OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv);
+    const r = await client.reformuler('Question ?', bloc);
+    expect(r.viaLLM).toBe(true);
+    expect(r.texte).toContain('2026-12-15');
+  });
+
+  it('lorsque la date est déjà citée, elle n\'est pas dupliquée', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'MAG_02 détient 2 références pour 756.00 € (données du 2026-12-15).' } }],
+      }),
+    })));
+    const client = creerClientOreus({ OREUS_API_KEY: 'cle', OREUS_MODEL: 'm1' } as NodeJS.ProcessEnv);
+    const r = await client.reformuler('Question ?', bloc);
+    expect(r.texte.match(/2026-12-15/g)?.length).toBe(1);
+  });
+});
+
+describe('reformulation locale : volume borné', () => {
+  it('ne reprend pas 188 références dans le texte parlé', () => {
+    const gros: BlocCalcule = {
+      ...bloc,
+      chiffres: Array.from({ length: 200 }, (_v, i) => ({
+        libelle: `MAG_02 · ${String(i).padStart(5, '0')}`,
+        valeur: `${i} u. × 10.00 € = ${i * 10}.00 €`,
+      })),
+      calcul: Array.from({ length: 50 }, (_v, i) => `calcul ${i} = 756`),
+      sources: Array.from({ length: 20 }, (_v, i) => ({ fichier: `f${i}.csv`, lignes: [i + 1] })),
+    };
+    const texte = reformulationLocale(gros);
+    expect(texte.length).toBeLessThan(1200);
+    expect(texte).toContain('autres chiffres au détail');
+    expect(texte).toContain('suite du calcul au détail');
+    expect(texte).toContain('2026-12-15');
+    // Aucun décompte : un « 3 autres » serait un chiffre absent du bloc
+    // calculé, donc un chiffre inventé au sens de la règle 4.
+    const { conforme, manquants } = sortieConforme(texte, gros);
+    expect(conforme).toBe(true);
+    expect(manquants).toEqual([]);
+  });
+});

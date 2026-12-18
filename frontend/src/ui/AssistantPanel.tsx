@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { AssistantChat, type TourAssistant } from "./AssistantChat";
 import { Button } from "./Button";
 import { useAssistant } from "../layout/AssistantContext";
+import { usePerimetre } from "../layout/PerimetreSelect";
 import { envoyerQuestion } from "../ai/assistant";
 
 let prochainId = 1;
@@ -22,16 +23,21 @@ const SUGGESTIONS_CONTROLE = [
  *  ne valide rien (§7.2). */
 export function AssistantPanel() {
   const { contextLabel, close } = useAssistant();
+  const { perimetre } = usePerimetre();
   const surControle = useLocation().pathname.startsWith("/controle");
   const [tours, setTours] = useState<TourAssistant[]>([]);
   const [historique, setHistorique] = useState<TourAssistant[][]>([]);
   const [afficherHistorique, setAfficherHistorique] = useState(false);
 
+  // Le magasin du périmètre courant cadre la réponse : sans lui, « mon
+  // magasin » restait sans objet et l'API répondait sur tous les magasins.
+  const magasinCourant = perimetre === "Tous les magasins" ? undefined : perimetre;
+
   const envoyer = useCallback(
     (question: string) => {
       const id = prochainId++;
       setTours((t) => [...t, { id, question, reponse: null, enCours: true }]);
-      envoyerQuestion(question, contextLabel)
+      envoyerQuestion(question, contextLabel, magasinCourant)
         .then((reponse) => {
           setTours((t) =>
             t.map((tour) =>
@@ -49,7 +55,7 @@ export function AssistantPanel() {
           );
         });
     },
-    [contextLabel],
+    [contextLabel, magasinCourant],
   );
 
   const nouvelleConversation = useCallback(() => {

@@ -121,6 +121,13 @@
   gap: var(--space-1);
 }
 
+/* Objet du bloc calculé, au-dessus du texte rédigé. */
+.chatTitre {
+  font-size: var(--fs-card);
+  font-weight: 600;
+  color: var(--text);
+}
+
 .chatMeta {
   border-top: 1px solid var(--border);
   padding-top: var(--space-2);

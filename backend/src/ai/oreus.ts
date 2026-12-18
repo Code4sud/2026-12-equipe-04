@@ -190,20 +190,43 @@ export function sortieConforme(
   };
 }
 
-/** Reformulation locale déterministe : aucune place à l'hallucination (§7.2). */
+/** Nombre maximal d'éléments repris dans le texte parlé. Au-delà, la réponse
+ *  était illisible (8 400 caractères pour une seule question sur les dormants) :
+ *  les chiffres et calculs complets restent dans la réponse structurée, seul
+ *  le texte est borné. */
+const MAX_CHIFFRES_PARLES = 4;
+const MAX_CALCULS_PARLES = 3;
+const MAX_SOURCES_PARLEES = 3;
+
+/** Reformulation locale déterministe : aucune place à l'hallucination (§7.2).
+ *  Les listes sont bornées SANS compter ce qui est omis : un décompte
+ *  (« 3 autres ») serait un nombre absent du bloc calculé, donc un chiffre
+ *  inventé au sens de la règle 4. Le détail complet reste dans la réponse
+ *  structurée (chiffres, calcul, sources) affichée sous le texte. */
 export function reformulationLocale(bloc: BlocCalcule): string {
   const parties: string[] = [`${bloc.titre} (données du ${bloc.dateDonnees}).`];
   if (bloc.chiffres.length > 0) {
-    parties.push(bloc.chiffres.map((c) => `${c.libelle} : ${c.valeur}`).join(' ; ') + '.');
+    const montres = bloc.chiffres.slice(0, MAX_CHIFFRES_PARLES);
+    const tronque = bloc.chiffres.length > montres.length;
+    parties.push(
+      montres.map((c) => `${c.libelle} : ${c.valeur}`).join(' ; ') +
+        (tronque ? ' ; autres chiffres au détail ci-dessous.' : '.')
+    );
   }
   if (bloc.calcul.length > 0) {
-    parties.push(`Calcul : ${bloc.calcul.join(' ')}`);
+    const montres = bloc.calcul.slice(0, MAX_CALCULS_PARLES);
+    const tronque = bloc.calcul.length > montres.length;
+    parties.push(
+      `Calcul : ${montres.join(' ')}${tronque ? ' (suite du calcul au détail).' : ''}`
+    );
   }
   if (bloc.sources.length > 0) {
+    const montres = bloc.sources.slice(0, MAX_SOURCES_PARLEES);
+    const tronque = bloc.sources.length > montres.length;
     parties.push(
-      `Sources : ${bloc.sources
+      `Sources : ${montres
         .map((s) => `${s.fichier}${s.lignes.length > 0 ? ` (lignes ${s.lignes.join(', ')})` : ''}`)
-        .join(' ; ')}.`
+        .join(' ; ')}${tronque ? ' ; autres sources au détail' : ''}.`
     );
   }
   return parties.join(' ');
@@ -225,10 +248,19 @@ interface ReponseChat {
   error?: { message?: string; type?: string; code?: string };
 }
 
-/** Issue d'un appel chat completions : texte du modèle, ou motif de repli. */
+/** Issue d'un appel chat completions : texte du modèle, ou motif de repli.
+ *  `definitive` : la panne ne se répare pas en réessayant tout de suite
+ *  (budget épuisé, clé refusée) → le client ouvre un coupe-circuit. */
 export type IssueChat =
   | { ok: true; texte: string }
-  | { ok: false; raison: string };
+  | { ok: false; raison: string; definitive?: boolean };
+
+/** Durée par défaut du coupe-circuit après une panne définitive (5 minutes). */
+const COOLDOWN_DEFAUT_MS = 5 * 60 * 1000;
+
+/** Une panne qui ne se répare qu'après intervention (budget, clé, config). */
+const estPanneDefinitive = (statut: number, type: string): boolean =>
+  statut === 401 || statut === 403 || statut === 422 || type === 'budget_exceeded';
 
 /**
  * Appel du chat completions Oreus. Tout échec est rendu avec son MOTIF
@@ -263,10 +295,12 @@ export async function appelerChatCompletions(
   if (!reponse.ok) {
     // 422 budget_exceeded, 401/403 clé, 409 extra AI tokens, 429/502…
     let motif = `HTTP ${reponse.status}`;
+    let typeErreur = '';
     try {
       const corpsErreur = (await reponse.json()) as ReponseChat;
       const type = corpsErreur.error?.type ?? '';
       const message = corpsErreur.error?.message ?? '';
+      typeErreur = type;
       if (type === 'budget_exceeded' || message.includes('Budget has been exceeded')) {
         motif = `budget Oreus épuisé (HTTP ${reponse.status}) : ${message || 'Max budget atteint'}`.trim();
       } else if (message || type) {
@@ -275,7 +309,11 @@ export async function appelerChatCompletions(
     } catch {
       /* réponse non JSON : on garde HTTP <code> */
     }
-    return { ok: false, raison: motif };
+    return {
+      ok: false,
+      raison: motif,
+      ...(estPanneDefinitive(reponse.status, typeErreur) ? { definitive: true } : {}),
+    };
   }
   const donnees = (await reponse.json()) as ReponseChat;
   const texte = donnees.choices?.[0]?.message?.content;
@@ -285,9 +323,28 @@ export async function appelerChatCompletions(
   return { ok: true, texte: texte.trim() };
 }
 
-export function creerClientOreus(env: NodeJS.ProcessEnv = process.env): ClientOreus {
+export function creerClientOreus(
+  env: NodeJS.ProcessEnv = process.env,
+  options: { cooldownMs?: number; maintenant?: () => number } = {}
+): ClientOreus {
   const config = lireConfigOreus(env);
   const configure = Boolean(config.cleApi && config.modele);
+  const cooldownMs = options.cooldownMs ?? COOLDOWN_DEFAUT_MS;
+  const maintenant = options.maintenant ?? (() => Date.now());
+
+  // Coupe-circuit : après une panne définitive (budget épuisé, clé refusée),
+  // on cesse d'appeler Oreus pendant `cooldownMs`. Sans lui, chaque question
+  // payait un aller-retour réseau voué à l'échec avant de retomber en local.
+  let coupeJusquA = 0;
+  let motifCoupe = '';
+  // Cache des réformulations conformes : deux questions identiques sur les
+  // mêmes données rendent exactement le même texte (spécification §7.2) et ne
+  // consomment qu'un seul appel au rédacteur.
+  const cacheReformulations = new Map<string, string>();
+
+  const cleCache = (question: string, bloc: BlocCalcule): string =>
+    JSON.stringify([question, bloc]);
+
   return {
     disponibilite: () => configure,
     cible: () =>
@@ -302,22 +359,46 @@ export function creerClientOreus(env: NodeJS.ProcessEnv = process.env): ClientOr
           raisonRepli: 'Oreus non configuré (OREUS_API_KEY ou OREUS_MODEL absent) : rédaction locale.',
         };
       }
+      const cle = cleCache(question, bloc);
+      const enCache = cacheReformulations.get(cle);
+      if (enCache !== undefined) {
+        return { texte: enCache, viaLLM: true, raisonRepli: null };
+      }
+      const instant = maintenant();
+      if (instant < coupeJusquA) {
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: `Coupe-circuit Oreus actif encore ${Math.ceil((coupeJusquA - instant) / 1000)} s (${motifCoupe}).`,
+        };
+      }
       try {
         const issue = await appelerChatCompletions(config, question, bloc);
         if (!issue.ok) {
+          if (issue.definitive) {
+            coupeJusquA = maintenant() + cooldownMs;
+            motifCoupe = issue.raison;
+          }
           return { texte: reformulationLocale(bloc), viaLLM: false, raisonRepli: issue.raison };
         }
         // Contrôle anti-hallucination : le rédacteur ne peut sortir que les
         // chiffres déjà calculés, sinon repli déterministe.
-        const { conforme, manquants } = sortieConforme(issue.texte, bloc);
+        const { conforme, manquants, datesInconnues } = sortieConforme(issue.texte, bloc);
         if (!conforme) {
           return {
             texte: reformulationLocale(bloc),
             viaLLM: false,
-            raisonRepli: `Sortie Oreus non conforme (chiffres hors bloc calculé : ${manquants.join(', ')}) : reformulation locale retenue.`,
+            raisonRepli: `Sortie Oreus non conforme (chiffres hors bloc calculé : ${manquants.join(', ') || '—'} ; dates : ${datesInconnues.join(', ') || '—'}) : reformulation locale retenue.`,
           };
         }
-        return { texte: issue.texte, viaLLM: true, raisonRepli: null };
+        // F5 : la date des données doit être CITÉE dans le texte de la réponse.
+        // Le bloc la contient toujours ; si le rédacteur l'omet, on la met en
+        // tête plutôt que de renvoyer une phrase sans date.
+        const texte = issue.texte.includes(bloc.dateDonnees)
+          ? issue.texte
+          : `${issue.texte} (données du ${bloc.dateDonnees})`;
+        cacheReformulations.set(cle, texte);
+        return { texte, viaLLM: true, raisonRepli: null };
       } catch (e) {
         // Réseau, timeout, JSON invalide : la démonstration ne dépend jamais
         // d'un souci d'infrastructure, la chaîne reste exécutable.

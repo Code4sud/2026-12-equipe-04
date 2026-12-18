@@ -10,17 +10,17 @@
  * Isolé volontairement dans `ai/assistant.ts` : changer de fournisseur IA ne
  * touche pas le reste de l'interface (réversibilité exigée par la PSSI).
  */
-import { apiPost } from "../api/client";
-import { USE_MOCKS } from "../api/config";
-import * as mocks from "../api/mocks";
+import { postAssistant } from "../api";
 import type { AssistantReponse } from "../domain/types";
 
 export async function envoyerQuestion(
   question: string,
   contexte?: string,
+  magasin?: string,
 ): Promise<AssistantReponse> {
-  if (USE_MOCKS) {
-    return mocks.getAssistantReponse(question);
-  }
-  return apiPost<AssistantReponse>("api/assistant", { question, contexte });
+  return postAssistant({
+    question,
+    ...(contexte ? { contexte } : {}),
+    ...(magasin ? { magasin } : {}),
+  });
 }

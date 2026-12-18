@@ -9,6 +9,7 @@ import {
   RegistreValidations,
   calculerAlertes,
   calculerDormants,
+  calculerPrevisions,
   evaluerOffresFournisseurs,
   executerCascade,
 } from '../src/domain/moteurs.js';
@@ -262,5 +263,47 @@ describe('rapport qualité (F1)', () => {
     }
     // l'anomalie volontaire du catalogue (prix manquant) doit être tracée
     expect(rapport.anomalies.some((a) => a.fichier === 'catalogue_fournisseurs.csv')).toBe(true);
+  });
+});
+
+describe('mémoïsation des moteurs (performance)', () => {
+  it('alertes : le même jeu rend le même tableau, sans recalcul', () => {
+    const a = calculerAlertes(jeu);
+    const b = calculerAlertes(jeu);
+    expect(b).toBe(a); // même référence : servi par le cache
+  });
+
+  it('dormants : clé par (seuil, magasin) — deux seuils ne se mélangent pas', () => {
+    const d12 = calculerDormants(jeu, 12);
+    const d24 = calculerDormants(jeu, 24);
+    expect(calculerDormants(jeu, 12)).toBe(d12);
+    expect(d24).not.toBe(d12);
+    expect(d24.length).toBeLessThanOrEqual(d12.length);
+    for (const d of d24) expect(d.seuilMois).toBe(24);
+  });
+
+  it('dormants : le filtre magasin a sa propre entrée de cache', () => {
+    const tous = calculerDormants(jeu, 12);
+    const mag = calculerDormants(jeu, 12, 'MAG_02');
+    expect(calculerDormants(jeu, 12, 'MAG_02')).toBe(mag);
+    expect(mag).not.toBe(tous);
+    for (const d of mag) expect(d.idMagasin).toBe('MAG_02');
+  });
+
+  it('prévisions : mémoïsées par magasin, résultat identique au recalcul', () => {
+    const p1 = calculerPrevisions(jeu, null);
+    const p2 = calculerPrevisions(jeu, null);
+    expect(p2).toBe(p1);
+    const mag = calculerPrevisions(jeu, 'MAG_01');
+    expect(mag).not.toBe(p1);
+    for (const p of mag) expect(p.idMagasin).toBe('MAG_01');
+  });
+
+  it('un jeu différent a son propre cache (pas de fuite entre jeux)', () => {
+    const autre = chargerJeuDemo();
+    const a = calculerAlertes(jeu);
+    const b = calculerAlertes(autre);
+    expect(b).not.toBe(a);
+    expect(b.length).toBe(a.length);
   });
 });
