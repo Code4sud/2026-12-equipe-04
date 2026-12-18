@@ -70,9 +70,19 @@ export function Controle() {
 
   useEffect(recharger, [recharger]);
 
+  // Pastille de contexte de l'assistant : elle suit l'onglet actif. Sans cette
+  // dépendance, le contexte restait figé sur « @ Propositions en attente »
+  // même après un changement d'onglet.
   useEffect(() => {
-    setContextLabel("@ Propositions en attente");
-  }, [setContextLabel]);
+    const libelles: Record<Onglet, string> = {
+      attente: "@ Propositions en attente",
+      journal: "@ Journal des validations",
+      receptions: "@ Réceptions · commande 0247",
+      qualite: "@ Rapport qualité des données",
+      depot: "@ Validation du dépôt",
+    };
+    setContextLabel(libelles[onglet]);
+  }, [onglet, setContextLabel]);
 
   const liste = validations?.validations ?? [];
 

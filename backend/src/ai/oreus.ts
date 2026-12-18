@@ -23,6 +23,46 @@
 import { Grandeur } from '../domain/types.js';
 import { PROMPT_SYSTEME } from './prompt.js';
 
+// ─────────────────────────────────────────────────────────────
+// Tool calling (question libre) : le rédacteur interroge les données
+// à la demande via des outils LECTURE SEULE, puis rédige sur leurs
+// résultats. Définis ici pour découpler oreus.ts de outils.ts.
+// ─────────────────────────────────────────────────────────────
+
+/** Spécification OpenAI-compatible d'un outil exposé au modèle. */
+export interface SpecOutil {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
+/** Un outil sondeur : exécute les calculations domain/ EN LECTURE SEULE. */
+export interface OutilReponseLibre {
+  nom: string;
+  executer(argumentsJson: string | undefined): unknown;
+}
+
+/** Contexte transmis à la question libre : outils + jeu (dépendances d'exécution). */
+export interface ContexteReponseLibre {
+  outils: OutilReponseLibre[];
+  specs: SpecOutil[];
+  dateDonnees: string;
+  /**
+   * Pré-contexte déterministe injecté dans la question libre, EN PLUS des
+   * outils : le rédacteur voit les données MÊME s'il n'appelle pas les outils
+   * lui-même (constaté sur le bench : il répondait à l'aveugle). Ses
+   * `resultats` sont ajoutés aux résultats d'outils pour le contrôle
+   * anti-hallucination : les chiffres qu'il cite y figurent, donc ils sont
+   * AFFIRMABLES. Absent = aucune adjonction.
+   */
+  contexteInitial?:
+    | { texte: string; resultats: Array<{ nom: string; resultat: unknown }> }
+    | undefined;
+}
+
 /** Bloc de résultat calculé, seule matière envoyée au rédacteur. */
 export interface BlocCalcule {
   titre: string;
@@ -58,6 +98,31 @@ export interface ResultatReformulation {
   texte: string;
   viaLLM: boolean;
   raisonRepli?: string | null;
+  /**
+   * Résultats bruts des outils appelés pendant la boucle tool-calling.
+   * Ils servent de « bloc calculé » au contrôle anti-hallucination.
+   */
+  resultatsOutils?: Array<{ nom: string; resultat: unknown }>;
+}
+
+/**
+ * Bloc de contrôle construit sur les résultats d'outils : toute valeur du
+ * texte final doit y figurer pour être affirmée (règle 4). Les résultats
+ * JSON bruts sont mis dans `calcul` : leurs nombres deviennent affirmables,
+ * rien d'autre. Ce helper vit ICI (et pas dans outils.ts) pour éviter tout
+ * import circulaire avec la boîte à outils.
+ */
+export function blocControleDepuisResultats(
+  resultats: Array<{ nom: string; resultat: unknown }>,
+  dateDonnees: string
+): BlocCalcule {
+  return {
+    titre: 'Analyse de la question',
+    chiffres: [],
+    calcul: resultats.map((r) => `${r.nom}=${JSON.stringify(r.resultat).slice(0, 3000)}`),
+    sources: [],
+    dateDonnees,
+  };
 }
 
 export interface ClientOreus {
@@ -74,12 +139,13 @@ export interface ClientOreus {
    */
   reformuler(question: string, bloc: BlocCalcule): Promise<ResultatReformulation>;
   /**
-   * Question libre : aucun calcul déterministe ne correspond, la question part
-   * telle quelle au rédacteur (agent Oreus ou modèle). Aucun chiffre n'est
-   * vérifiable ici : la consigne système du rédacteur fait garde-fou, et une
-   * erreur retombe sur un message de repli sans chiffre.
+   * Question libre : la question part au rédacteur (agent Oreus ou modèle)
+   * avec une BOÎTE À OUTILS sondeurs. Le modèle interroge les données à la
+   * demande (tool calling), puis rédige à partir des résultats : plus de
+   * réponse « pas dans les fichiers fournis » faute d'avoir pu regarder.
+   * Tous les outils sont en lecture seule (F7) : aucune décision, aucune écriture.
    */
-  repondre(question: string): Promise<ResultatReformulation>;
+  repondre(question: string, contexte: ContexteReponseLibre): Promise<ResultatReformulation>;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -263,15 +329,37 @@ export function reformulationLocale(bloc: BlocCalcule): string {
 // Client Oreus Inference API (uniquement cette plateforme)
 // ─────────────────────────────────────────────────────────────
 
+/** Message d'historique chat : user, assistant ou tool (tool calling). */
+export interface MessageChat {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | null;
+  name?: string;
+  /** Appels d'outils demandés par l'assistant (turn assistant). */
+  tool_calls?: Array<{
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+  }>;
+  /** Identifiant de l'appel d'outil auquel ce message répond (turn tool). */
+  tool_call_id?: string;
+}
+
 interface RequeteChat {
   model: string;
-  messages: Array<{ role: 'system' | 'user'; content: string }>;
+  messages: MessageChat[];
   temperature: number;
   stream: boolean;
+  /** Outils exposés au modèle (tool calling). Absent = reformulation seule. */
+  tools?: SpecOutil[];
 }
 
 interface ReponseChat {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+      tool_calls?: MessageChat['tool_calls'];
+    };
+  }>;
   error?: { message?: string; type?: string; code?: string };
   /** L'endpoint agent renvoie parfois HTTP 200 avec une erreur dans le texte
    *  du message (constaté : « Model provider request failed »). */
@@ -421,40 +509,23 @@ export async function appelerChatCompletions(
   return { ok: true, texte: texte.trim() };
 }
 
-/**
- * Question libre, sans bloc calculé : elle part telle quelle au rédacteur.
- * En mode agent, la consigne de périmètre de l'agent s'applique, donc ce
- * chemin ne contourne pas le hors-périmètre de la plateforme. En mode modèle,
- * la consigne système de `prompt.ts` reste envoyée (elle exige un refus sans
- * chiffre hors périmètre).
- */
-export async function appelerQuestionLibre(
+/** Envoi d'un tour chat completions, sans logique métier. */
+async function envoyerTourChat(
   config: ConfigOreus,
-  question: string
-): Promise<IssueChat> {
-  if (!config.cleApi || !config.modele) {
-    return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
-  }
-  const mode: ModeOreus = config.agent ? 'agent' : 'modele';
-  const modele = await resoudreModeleOreus(config);
-  if (!modele.ok) return { ok: false, raison: modele.raison, definitive: true };
-
-  // En mode agent : un seul message utilisateur. En mode modèle : la consigne
-  // système complète (prompt.ts) garde le cadre anti-hallucination.
-  const messages: Array<{ role: 'system' | 'user'; content: string }> =
-    mode === 'agent'
-      ? [{ role: 'user', content: question }]
-      : [
-          { role: 'system', content: PROMPT_SYSTEME },
-          { role: 'user', content: question },
-        ];
-
+  modele: string,
+  messages: MessageChat[],
+  tools: SpecOutil[]
+): Promise<
+  | { ok: true; texte: string | null; appels: MessageChat['tool_calls'] }
+  | { ok: false; raison: string; definitive?: boolean }
+> {
   const corps: RequeteChat = {
-    model: modele.modele,
+    model: modele,
     messages,
     temperature: 0.2,
     stream: false,
   };
+  if (tools.length > 0) corps.tools = tools;
   const entetes: Record<string, string> = {
     'content-type': 'application/json',
     authorization: `Bearer ${config.cleApi}`,
@@ -479,14 +550,117 @@ export async function appelerQuestionLibre(
     return { ok: false, raison: motif };
   }
   const donnees = (await reponse.json()) as ReponseChat;
-  const texte = donnees.choices?.[0]?.message?.content;
-  if (typeof texte !== 'string' || texte.trim().length === 0) {
-    return { ok: false, raison: 'Réponse Oreus vide.' };
-  }
-  if (EST_PANNE_FOURNISSEUR.test(texte.trim())) {
+  const message = donnees.choices?.[0]?.message;
+  const texte = typeof message?.content === 'string' ? message.content : null;
+  if (texte && EST_PANNE_FOURNISSEUR.test(texte.trim())) {
     return { ok: false, raison: 'Panne fournisseur Oreus (model provider request failed).' };
   }
-  return { ok: true, texte: texte.trim() };
+  if (!texte && (message?.tool_calls ?? []).length === 0) {
+    return { ok: false, raison: 'Réponse Oreus vide (aucun contenu ni appel d\'outil).' };
+  }
+  return { ok: true, texte: texte?.trim() ?? null, appels: message?.tool_calls ?? [] };
+}
+
+/** Nombre maximal de tours d'outils pendant une question libre (coût réseau). */
+const MAX_TOURS_OUTILS = 6;
+
+export interface IssueQuestionLibre {
+  ok: boolean;
+  texte?: string;
+  raison?: string;
+  definitive?: boolean;
+  resultatsOutils?: Array<{ nom: string; resultat: unknown }>;
+}
+
+/**
+ * Question libre avec BOÎTE À OUTILS : le modèle interroge les données à la
+ * demande, puis rédige à partir des résultats. Au-delà de MAX_TOURS_OUTILS
+ * tours, on ramène les résultats déjà obtenus sur une reformulation locale sans
+ * chiffre inventé. Quand le modèle sort des figures par lui-même sans aucun
+ * outil appelé, on refuse aussi le texte (« aucune donnée n'a été cherchée »).
+ */
+export async function appelerQuestionLibre(
+  config: ConfigOreus,
+  question: string,
+  contexte: ContexteReponseLibre
+): Promise<IssueQuestionLibre> {
+  if (!config.cleApi || !config.modele) {
+    return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
+  }
+  const mode: ModeOreus = config.agent ? 'agent' : 'modele';
+  const modele = await resoudreModeleOreus(config);
+  if (!modele.ok) return { ok: false, raison: modele.raison, definitive: true };
+
+  // En mode agent : un seul message utilisateur (la consigne vit côté Oreus).
+  // En mode modèle : le prompt système garde le cadre anti-hallucination.
+  // Le pré-contexte (résultats déjà calculés des outils) part DANS le message
+  // utilisateur : même si le modèle n'appelle aucun outil, il a les données
+  // sous les yeux et ne répond plus « pas dans les fichiers » à l'aveugle.
+  const initial = contexte.contexteInitial;
+  const contenu = initial?.texte
+    ? `${initial.texte}\n\nQuestion de l'utilisateur : ${question}`
+    : question;
+  const messages: MessageChat[] =
+    mode === 'agent'
+      ? [{ role: 'user', content: contenu }]
+      : [
+          { role: 'system', content: PROMPT_SYSTEME },
+          { role: 'user', content: contenu },
+        ];
+
+  // Le pré-contexte est une source AFFIRMABLE : ses résultats alimentent le
+  // contrôle anti-hallucination au même titre que les appels d'outils.
+  const resultatsOutils: Array<{ nom: string; resultat: unknown }> = [
+    ...(initial?.resultats ?? []),
+  ];
+  for (let tour = 0; tour < MAX_TOURS_OUTILS; tour++) {
+    const issue = await envoyerTourChat(config, modele.modele, messages, contexte.specs);
+    if (!issue.ok) return issue;
+    const appels = issue.appels ?? [];
+
+    // Texte final sans appel d'outil : c'est la réponse (contrôlée ensuite).
+    if (appels.length === 0) {
+      if (!issue.texte) return { ok: false, raison: 'Réponse Oreus vide.' };
+      return { ok: true, texte: issue.texte, resultatsOutils };
+    }
+
+    // Le modèle veut interroger des outils : on exécute, puis on renvoie
+    // chaque résultat dans l'historique (rôle `tool`, obligatoire).
+    const messageAssistant: MessageChat = {
+      role: 'assistant',
+      content: issue.texte ?? null,
+      tool_calls: appels,
+    };
+    messages.push(messageAssistant);
+    for (const appel of appels) {
+      const nom = appel.function?.name;
+      const outil = contexte.outils.find((o) => o.nom === nom);
+      let resultat: unknown;
+      if (!outil) {
+        resultat = { erreur: `Outil inconnu : ${nom}. Outils disponibles : ${contexte.outils.map((o) => o.nom).join(', ')}` };
+      } else {
+        try {
+          resultat = outil.executer(appel.function?.arguments);
+        } catch (e) {
+          resultat = { erreur: `Outil ${nom} en échec : ${(e as Error).message.slice(0, 160)}` };
+        }
+      }
+      resultatsOutils.push({ nom: nom ?? '?', resultat });
+      messages.push({
+        role: 'tool',
+        content: JSON.stringify(resultat).slice(0, 12_000),
+        tool_call_id: appel.id,
+      });
+    }
+  }
+
+  // Boucle épuisée : on garde les résultats des outils, la reformulation
+  // locale du bloc fera foi (jamais un texte improvisé).
+  return {
+    ok: true,
+    texte: '',
+    resultatsOutils,
+  };
 }
 
 export function creerClientOreus(
@@ -578,20 +752,26 @@ export function creerClientOreus(
         };
       }
     },
-    async repondre(question: string): Promise<ResultatReformulation> {
+    async repondre(
+      question: string,
+      contexte: ContexteReponseLibre
+    ): Promise<ResultatReformulation> {
       const repli = {
         texte:
-          "Je ne peux pas répondre à cette question : aucun calcul ne correspond " +
-          "dans les fichiers fournis. Précisez une pièce, un magasin ou une alerte.",
+          "Je ne peux pas répondre à cette question : aucune donnée exploitable n'a été trouvée " +
+          "pour y répondre. Précisez une pièce, un magasin ou une alerte.",
         viaLLM: false,
         raisonRepli: null as string | null,
+        resultatsOutils: [] as Array<{ nom: string; resultat: unknown }>,
       };
       if (!configure) {
         return { ...repli, raisonRepli: 'Oreus non configuré : aucune réponse libre.' };
       }
-      const cle = `libre::${question}`;
+      const cle = `libre::${question}::${contexte.dateDonnees}`;
       const enCache = cacheReformulations.get(cle);
-      if (enCache !== undefined) return { texte: enCache, viaLLM: true, raisonRepli: null };
+      if (enCache !== undefined) {
+        return { texte: enCache, viaLLM: true, raisonRepli: null, resultatsOutils: [] };
+      }
       const instant = maintenant();
       if (instant < coupeJusquA) {
         return {
@@ -600,17 +780,55 @@ export function creerClientOreus(
         };
       }
       try {
-        // Aucun bloc calculé : la question part telle quelle au rédacteur.
-        const issue = await appelerQuestionLibre(config, question);
+        const issue = await appelerQuestionLibre(config, question, contexte);
         if (!issue.ok) {
+          const raison = issue.raison ?? 'Raison non fournie par le client Oreus.';
           if (issue.definitive) {
             coupeJusquA = maintenant() + cooldownMs;
-            motifCoupe = issue.raison;
+            motifCoupe = raison;
           }
-          return { ...repli, raisonRepli: issue.raison };
+          return { ...repli, raisonRepli: raison };
         }
+        const resultatsOutils = issue.resultatsOutils ?? [];
+
+        // Boucle épuisée (texte vide) : reformulation locale du bloc d'outils,
+        // sans chiffre inventé (la date des données est toujours citée).
+        if (!issue.texte || issue.texte.length === 0) {
+          const bloc = blocControleDepuisResultats(resultatsOutils, contexte.dateDonnees);
+          return {
+            texte: reformulationLocale(bloc),
+            viaLLM: false,
+            raisonRepli: 'Les appels d outils ont été bouclés sans texte final : reformulation locale des résultats.',
+            resultatsOutils,
+          };
+        }
+
+        // Contrôle anti-hallucination : le texte ne peut reprendre QUE les
+        // valeurs présentes dans les résultats des outils appelés. Un texte
+        // qui invente un chiffre sans AUCUN appel d outil est rejeté (le
+        // modèle aurait pu répondre à côté des données réelles).
+        const bloc = blocControleDepuisResultats(resultatsOutils, contexte.dateDonnees);
+        const { conforme, manquants } = sortieConforme(issue.texte, bloc);
+        if (!conforme) {
+          if (resultatsOutils.length > 0) {
+            const phraseUne = reformulationLocale(bloc);
+            return {
+              texte: phraseUne,
+              viaLLM: false,
+              raisonRepli: `Sortie Oreus non conforme (chiffres hors résultats des outils : ${manquants.join(', ') || '—'}) : reformulation locale retenue.`,
+              resultatsOutils,
+            };
+          }
+          // Aucun outil appelé ET des chiffres inventés dans le texte : refus franc.
+          return {
+            ...repli,
+            raisonRepli: `Sortie Ereus non conforme (chiffres hors données : ${manquants.join(', ') || '—'}), aucun outil consulté.`,
+            resultatsOutils,
+          };
+        }
+
         cacheReformulations.set(cle, issue.texte);
-        return { texte: issue.texte, viaLLM: true, raisonRepli: null };
+        return { texte: issue.texte, viaLLM: true, raisonRepli: null, resultatsOutils };
       } catch (e) {
         return { ...repli, raisonRepli: `Appel Oreus en échec (${(e as Error).message}).` };
       }

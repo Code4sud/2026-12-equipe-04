@@ -27,6 +27,7 @@ import {
 import { rechercherPieces, resoudreEquivalences, tokensSignificatifs, normaliserLibelle } from '../domain/refs.js';
 import { indexerJeu } from '../domain/index.js';
 import { BlocCalcule, ClientOreus, ReponseAssistant, formatGrandeur } from './oreus.js';
+import { fabriquerOutils, SPECS_OUTILS, construireContexteInitial } from './outils.js';
 
 export interface QuestionAssistant {
   texte: string;
@@ -158,7 +159,13 @@ export function extraireLimite(q: string): number | null {
 export async function traiterQuestion(
   jeu: JeuDonnees,
   clientOreus: ClientOreus,
-  question: QuestionAssistant
+  question: QuestionAssistant,
+  /** Dépendances d'exécution des outils (qualité, validations, corrections). */
+  outillage?: {
+    rapport?: unknown;
+    registrePropositions?: () => unknown;
+    journalCorrections?: () => unknown;
+  }
 ): Promise<ReponseAssistant> {
   const { intention, idMagasin, categorie, limite } = identifierIntention(question);
   const idx = indexerJeu(jeu);
@@ -178,11 +185,28 @@ export async function traiterQuestion(
     };
   }
 
+  // Contexte d'outils transmis au rédacteur pour les questions libres : le LLM
+  // sonde lui-même les données par outils lecture seule, et le pré-contexte
+  // déterministe (résultats déjà calculés) part de toute façon dans le prompt :
+  // même sans appel d'outil, les données sont sous les yeux du rédacteur. Ses
+  // résultats alimentent le contrôle anti-hallucination (source affirmable).
+  const ctxOutils = {
+    jeu,
+    ...(outillage?.rapport !== undefined ? { rapport: outillage.rapport } : {}),
+    ...(outillage?.registrePropositions ? { registrePropositions: outillage.registrePropositions } : {}),
+    ...(outillage?.journalCorrections ? { journalCorrections: outillage.journalCorrections } : {}),
+  };
+  const contexteOutils = {
+    outils: fabriquerOutils(ctxOutils),
+    specs: SPECS_OUTILS,
+    dateDonnees: jeu.dateDonnees,
+    contexteInitial: construireContexteInitial(ctxOutils, question.texte),
+  };
+
   // Aucune intention calculatoire reconnue : la question part telle quelle au
-  // rédacteur (agent Oreus), qui applique ses propres consignes de périmètre.
-  // Plus de refus mécanique fondé sur un mot-clé manquant.
+  // rédacteur (agent Oreus) avec ses outils de sondage.
   if (intention === 'libre') {
-    const libre = await clientOreus.repondre(question.texte);
+    const libre = await clientOreus.repondre(question.texte, contexteOutils);
     return {
       reponse: libre.texte,
       titre: 'Assistant',
@@ -491,7 +515,7 @@ export async function traiterQuestion(
   // L'intention calculatoire a échoué faute de donnée : la question part au
   // rédacteur plutôt que d'opposer un refus mécanique.
   if (intentionLibre) {
-    const libre = await clientOreus.repondre(question.texte);
+    const libre = await clientOreus.repondre(question.texte, contexteOutils);
     return {
       reponse: libre.texte,
       titre: 'Assistant',

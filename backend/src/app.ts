@@ -327,10 +327,19 @@ export function creerApp(contexte: ContexteApp): express.Express {
     try {
       const parse = schemaAssistant.safeParse(req.body);
       if (!parse.success) throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
-      const reponse = await traiterQuestion(contexte.jeu, clientOreus, {
-        texte: parse.data.question,
-        idMagasin: parse.data.magasin,
-      });
+      const reponse = await traiterQuestion(
+        contexte.jeu,
+        clientOreus,
+        {
+          texte: parse.data.question,
+          idMagasin: parse.data.magasin,
+        },
+        {
+          rapport: contexte.rapport,
+          registrePropositions: () => registre.lister('proposee'),
+          journalCorrections: () => etatValidation(dossierCsvApi, dossierCorrectionsApi),
+        }
+      );
       res.json(reponse);
     } catch (e) {
       next(e);
