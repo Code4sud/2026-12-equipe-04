@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — boîte à outils du rédacteur (tool calling, §7.2).
+ * AMIA — boîte à outils du rédacteur (tool calling, §7.2).
  *
  * Une question libre (« quelles zones manquent de données ? », « combien de
  * lignes ont été exclues de la cascade ? », « que faire pour la commande en
@@ -102,7 +102,7 @@ export function construireContexteInitial(ctx: ContexteOutils, question: string)
 
   return {
     texte:
-      `Résultats calculés du jeu de données STOCK-IA (source autorisée, date ${ctx.jeu.dateDonnees}) :\n\n` +
+      `Résultats calculés du jeu de données AMIA (source autorisée, date ${ctx.jeu.dateDonnees}) :\n\n` +
       blocs.join('\n\n'),
     resultats,
   };

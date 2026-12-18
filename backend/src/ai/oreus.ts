@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — client LLM Oreus isolé (règle 3, §7.3).
+ * AMIA — client LLM Oreus isolé (règle 3, §7.3).
  *
  * L'IA est servie par la plateforme et le SDK d'Oreus, et eux seuls :
  * Oreus Inference API, compatible OpenAI, documentée sur

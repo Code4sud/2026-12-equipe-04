@@ -1,4 +1,4 @@
-# STOCK-IA — docker-compose (§9.8)
+# AMIA — docker-compose (§9.8)
 # Un `docker compose up` (ou `make up`) lance : PostgreSQL + API Express +
 # front + ingress nginx. Multisite natif : aucune constante liée à 3 magasins.
 

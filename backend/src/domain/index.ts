@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — index du JeuDonnees.
+ * AMIA — index du JeuDonnees.
  *
  * Les moteurs (alertes, dormants, prévisions, cascade) parcourent 10 000+
  * stocks et 11 000+ pièces sur les CSV réels. Les recherches linéaires

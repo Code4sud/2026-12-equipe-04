@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — npm run db:check : contrôle de validation d'un dépôt CSV avant
+ * AMIA — npm run db:check : contrôle de validation d'un dépôt CSV avant
  * import (§8 de `Jay/documents/structure-des-csv.md`).
  *
  * Usage :

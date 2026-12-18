@@ -1,4 +1,4 @@
-/** Configuration de l'API STOCK-IA.
+/** Configuration de l'API AMIA.
  *  - `VITE_API_URL` : URL de base du backend. Vide = même origine (l'ingress
  *    nginx relaie /api vers l'API, et Vite le fait en développement).
  *  - `VITE_USE_MOCKS=true` : données fictives de `src/api/mocks/` (maquette

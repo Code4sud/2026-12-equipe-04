@@ -188,6 +188,26 @@ export function DepotValidation() {
     { id: "message", header: "Message", width: "44%", cell: (c) => c.message },
   ];
 
+  type LigneCorrection = EtatDepotApi["corrections"][number];
+  const colonnesCorrections: ReadonlyArray<Column<LigneCorrection>> = [
+    { id: "fichier", header: "Fichier", cell: (c) => <span className="mono">{c.fichier}</span> },
+    { id: "ligne", header: "Ligne", numeric: true, cell: (c) => c.ligne },
+    { id: "champ", header: "Colonne", cell: (c) => <span className="mono">{c.champ}</span> },
+    { id: "avant", header: "Avant", cell: (c) => <span className="mono muted">{c.ancienneValeur ?? "—"}</span> },
+    { id: "apres", header: "Après", cell: (c) => <span className="mono">{c.nouvelleValeur ?? "—"}</span> },
+    { id: "regle", header: "Règle", cell: (c) => <Badge tone="neutral">{c.regle}</Badge> },
+    { id: "motif", header: "Motif", cell: (c) => c.motif },
+    {
+      id: "action",
+      header: "",
+      cell: (c) => (
+        <Button onClick={() => void retirer(c.id)} disabled={enCours}>
+          Retirer
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="stack">
       <div className="kpiRowGrid">
@@ -379,42 +399,11 @@ export function DepotValidation() {
             Aucune correction : le dépôt est importé tel quel.
           </p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Fichier</th>
-                <th scope="col" className="num">
-                  Ligne
-                </th>
-                <th scope="col">Colonne</th>
-                <th scope="col">Avant</th>
-                <th scope="col">Après</th>
-                <th scope="col">Règle</th>
-                <th scope="col">Motif</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {etat.corrections.map((c) => (
-                <tr key={c.id}>
-                  <td className="mono">{c.fichier}</td>
-                  <td className="num">{c.ligne}</td>
-                  <td className="mono">{c.champ}</td>
-                  <td className="mono muted">{c.ancienneValeur ?? "—"}</td>
-                  <td className="mono">{c.nouvelleValeur ?? "—"}</td>
-                  <td>
-                    <Badge tone="neutral">{c.regle}</Badge>
-                  </td>
-                  <td>{c.motif}</td>
-                  <td>
-                    <Button onClick={() => void retirer(c.id)} disabled={enCours}>
-                      Retirer
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={colonnesCorrections}
+            rows={etat.corrections}
+            rowKey={(c) => String(c.id)}
+          />
         )}
       </Card>
 
@@ -440,7 +429,7 @@ export function DepotValidation() {
       >
         <DataTable
           columns={colonnesAvertissements}
-          rows={avertissements.slice(0, 60)}
+          rows={avertissements}
           rowKey={(c, i) => `${c.fichier}-${c.ligne ?? "x"}-${i}`}
           minWidth="640px"
           emptyLabel="Aucun avertissement sur ce dépôt."

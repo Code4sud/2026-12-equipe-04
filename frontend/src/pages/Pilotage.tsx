@@ -7,18 +7,17 @@ import {
 } from "../ui";
 import { getDormants, getPrevisions } from "../api";
 import { useAssistant } from "../layout/AssistantContext";
-import { usePerimetre } from "../layout/PerimetreSelect";
+import { PerimetreSelect, usePerimetre } from "../layout/PerimetreSelect";
 import type {
   Prevision,
   ReponseDormants,
   ReponsePrevisions,
 } from "../domain/types";
 
-const SEUILS: Record<SeuilDormance, number | "surstock"> = {
+const SEUILS: Record<SeuilDormance, number> = {
   "6 mois": 6,
   "12 mois": 12,
   "24 mois": 24,
-  Surstock: "surstock",
 };
 
 /** Prévisions et stocks dormants (route `/pilotage`,
@@ -27,7 +26,7 @@ const SEUILS: Record<SeuilDormance, number | "surstock"> = {
  *  calculées par l'API, y compris les « non calculable : … ». */
 export function Pilotage() {
   const { setContextLabel } = useAssistant();
-  const { perimetre } = usePerimetre();
+  const { perimetre, setPerimetre } = usePerimetre();
   const [previsions, setPrevisions] = useState<ReponsePrevisions | null>(null);
   const [dormants, setDormants] = useState<ReponseDormants | null>(null);
   const [horizon, setHorizon] = useState<Horizon>("3 mois");
@@ -50,7 +49,10 @@ export function Pilotage() {
 
   return (
     <>
-      <h1>Prévisions et stocks dormants</h1>
+      <div className="pageHead">
+        <h1>Prévisions et stocks dormants</h1>
+        <PerimetreSelect value={perimetre} onChange={setPerimetre} />
+      </div>
 
       {previsionCourante ? (
         <PrevisionPanel

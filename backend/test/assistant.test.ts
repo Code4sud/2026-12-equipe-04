@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests du client LLM Oreus et de ses garde-fous (§7).
+ * AMIA — tests du client LLM Oreus et de ses garde-fous (§7).
  *
  * Priorité absolue : aucune hallucination tolérée. Tout chiffre sorti par le
  * rédacteur doit venir du bloc calculé, sinon repli local déterministe.

@@ -112,3 +112,19 @@
 }
 .bonCommande dt { font-size: 13px; }
 .bonCommande dd { margin: 0; padding: 0; font-weight: 600; }
+
+/* Flèche du détail de note placée à droite du chiffre */
+.noteSummary {
+  cursor: pointer;
+  list-style: none;
+}
+.noteSummary::-webkit-details-marker {
+  display: none;
+}
+.noteSummary::after {
+  content: "▸";
+  margin-left: 6px;
+}
+details[open] > .noteSummary::after {
+  content: "▾";
+}

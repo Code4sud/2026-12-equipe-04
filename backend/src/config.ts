@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — configuration serveur (§9.7).
+ * AMIA — configuration serveur (§9.7).
  * Aucun secret n'est commité : .env est ignoré, .env.example est versionné.
  */
 

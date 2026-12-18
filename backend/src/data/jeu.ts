@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — chargement des 5 CSV dans le modèle JeuDonnees (F1).
+ * AMIA — chargement des 5 CSV dans le modèle JeuDonnees (F1).
  * Point d'entrée unique de la couche « données » depuis les fichiers.
  */
 

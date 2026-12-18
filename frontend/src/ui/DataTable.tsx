@@ -1,4 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
+import { Button } from "./Button";
+
+const LIGNES_PAR_PAGE = 5;
 
 export interface Column<T> {
   /** Identifiant stable de la colonne. */
@@ -41,6 +44,11 @@ export function DataTable<T>({
       return n;
     });
   const nbColonnes = columns.length + (detail ? 1 : 0);
+  const [page, setPage] = useState(0);
+  const nbPages = Math.max(1, Math.ceil(rows.length / LIGNES_PAR_PAGE));
+  // Si les lignes changent (nouvelle recherche, filtre), la page courante peut ne plus exister.
+  const pageCourante = Math.min(page, nbPages - 1);
+  const debut = pageCourante * LIGNES_PAR_PAGE;
 
   return (
     <div className="tableWrap">
@@ -72,8 +80,8 @@ export function DataTable<T>({
               </td>
             </tr>
           ) : (
-            rows.map((row, i) => {
-              const cle = rowKey(row, i);
+            rows.slice(debut, debut + LIGNES_PAR_PAGE).map((row, j) => {
+              const cle = rowKey(row, debut + j);
               const ouverte = ouvertes.has(cle);
               return (
                 <Fragment key={cle}>
@@ -119,6 +127,19 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
+      {nbPages > 1 && (
+        <nav className="tablePagination" aria-label="Pagination du tableau">
+          <Button variant="ghost" onClick={() => setPage(pageCourante - 1)} disabled={pageCourante === 0}>
+            ‹ Précédent
+          </Button>
+          <span aria-live="polite">
+            Page {pageCourante + 1} / {nbPages} · {rows.length} lignes
+          </span>
+          <Button variant="ghost" onClick={() => setPage(pageCourante + 1)} disabled={pageCourante >= nbPages - 1}>
+            Suivant ›
+          </Button>
+        </nav>
+      )}
       {footer !== undefined && <div className="tableFoot">{footer}</div>}
     </div>
   );

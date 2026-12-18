@@ -1,4 +1,4 @@
-# STOCK-IA — commandes de démarrage (§9.8)
+# AMIA — commandes de démarrage (§9.8)
 # `make up` lance PostgreSQL + API + front + ingress nginx (setup minimal :
 # aucune clé Oreus ni .env n'est nécessaire, l'assistant répond en local).
 

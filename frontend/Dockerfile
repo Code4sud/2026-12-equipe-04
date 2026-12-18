@@ -1,4 +1,4 @@
-# STOCK-IA — image du front (React + Vite → nginx statique)
+# AMIA — image du front (React + Vite → nginx statique)
 FROM node:20-alpine AS build
 WORKDIR /app
 

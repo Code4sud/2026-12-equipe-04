@@ -75,9 +75,10 @@ export function formatDateTime(iso: string | undefined): string {
   });
 }
 
-/** Libellé « non calculable : … » (jamais NaN, 0 ni vide — §5.2). */
-export function nonCalculable(motif: string): NonCalculable {
-  return `non calculable : ${motif}`;
+/** Valeur non calculable : affichée « - » partout (jamais NaN, 0 ni vide — §5.2).
+ *  Le motif reste dans les appels pour la lisibilité du code, il n'est plus affiché. */
+export function nonCalculable(_motif: string): NonCalculable {
+  return "-";
 }
 
 export function estNonCalculable(

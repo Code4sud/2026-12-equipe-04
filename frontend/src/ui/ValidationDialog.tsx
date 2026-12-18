@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "./index";
 import type { Recommandation } from "../domain/types";
 import { formatEuro, formatJours } from "../domain/format";
+import { notifier } from "./Toaster";
 
 /** Validation humaine explicite (F7, comportement n°4) : trois actions et trois
  *  seules déclenchant `POST /api/validations` — Valider, Modifier puis valider,
@@ -14,6 +15,7 @@ export function ValidationDialog({
   onValider,
   onModifierValider,
   onRefuser,
+  onQuantiteModifiee,
   enCours,
   compact = false,
 }: {
@@ -22,6 +24,8 @@ export function ValidationDialog({
   onValider: () => void;
   onModifierValider: (quantite: number, commentaire?: string) => void;
   onRefuser: () => void;
+  /** Prévient le parent qu'une quantité modifiée est en attente (null = proposée). */
+  onQuantiteModifiee?: (quantite: number | null) => void;
   enCours?: boolean;
   /** Version tableau (Controle) : boutons resserrés sur une ligne. */
   compact?: boolean;
@@ -33,6 +37,10 @@ export function ValidationDialog({
   const [quantite, setQuantite] = useState(String(recommandation.quantite));
   const [commentaire, setCommentaire] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
+  // Modification en attente : appliquée seulement au clic sur « Valider ».
+  const [modif, setModif] = useState<{ quantite: number; commentaire?: string } | null>(null);
+  const quantiteRetenue = modif?.quantite ?? recommandation.quantite;
+  const [precedente, setPrecedente] = useState(recommandation.quantite);
 
   if (statut !== "proposee") {
     return (
@@ -47,8 +55,8 @@ export function ValidationDialog({
   }
 
   function ouvrir() {
-    setQuantite(String(recommandation.quantite));
-    setCommentaire("");
+    setQuantite(String(quantiteRetenue));
+    setCommentaire(modif?.commentaire ?? "");
     setErreur(null);
     dialogRef.current?.showModal();
   }
@@ -61,7 +69,15 @@ export function ValidationDialog({
       return;
     }
     dialogRef.current?.close();
-    onModifierValider(qte, commentaire.trim() || undefined);
+    const inchangee = qte === recommandation.quantite && !commentaire.trim();
+    setPrecedente(quantiteRetenue);
+    setModif(inchangee ? null : { quantite: qte, commentaire: commentaire.trim() || undefined });
+    onQuantiteModifiee?.(qte === recommandation.quantite ? null : qte);
+    notifier(
+      inchangee
+        ? "Quantité proposée conservée."
+        : `Quantité modifiée : ${qte} unités. Validez pour l'enregistrer.`,
+    );
   }
 
   function demander(action: "valider" | "refuser") {
@@ -71,14 +87,17 @@ export function ValidationDialog({
 
   function confirmerDecision() {
     confirmRef.current?.close();
-    if (aConfirmer === "valider") onValider();
-    else onRefuser();
+    if (aConfirmer === "refuser") onRefuser();
+    else if (modif) onModifierValider(modif.quantite, modif.commentaire);
+    else onValider();
   }
 
   const cible =
     recommandation.source === "TRANSFERT"
       ? `Transfert depuis ${recommandation.magasinCedant ?? "—"}`
-      : `Achat ${recommandation.fournisseur ?? ""}`.trim();
+      : recommandation.source === "STOCK_LOCAL"
+        ? "Prise sur stock local"
+        : `Achat ${recommandation.fournisseur ?? ""}`.trim();
 
   return (
     <div className={compact ? "row rowCompact" : "row"}>
@@ -87,7 +106,7 @@ export function ValidationDialog({
         onClick={() => demander("valider")}
         disabled={enCours}
         aria-haspopup="dialog"
-        aria-label={`Valider : ${recommandation.source} ${recommandation.reference ?? ""}, ${recommandation.quantite} unités à ${formatEuro(recommandation.coutTotalEuros)}`}
+        aria-label={`Valider : ${recommandation.source} ${recommandation.reference ?? ""}, ${quantiteRetenue} unités`}
       >
         Valider
       </Button>
@@ -95,9 +114,9 @@ export function ValidationDialog({
         disabled={enCours}
         onClick={ouvrir}
         aria-haspopup="dialog"
-        aria-label="Modifier la quantité puis valider"
+        aria-label="Modifier la quantité"
       >
-        {compact ? "Modifier" : "Modifier puis valider"}
+        {compact ? "Modifier" : "Modifier la quantité"}
       </Button>
       <Button
         variant="danger"
@@ -109,6 +128,12 @@ export function ValidationDialog({
         Refuser
       </Button>
 
+      {modif && (
+        <span className="muted" style={{ fontSize: "var(--fs-caption)" }}>
+          Quantité modifiée : {modif.quantite} (valeur précédente : {precedente}) - non enregistrée tant que vous ne validez pas.
+        </span>
+      )}
+
       <dialog ref={confirmRef} className="modal" aria-labelledby={`${id}-conf`}>
         <div className="stack">
           <h2 id={`${id}-conf`} className="cardTitle">
@@ -117,7 +142,9 @@ export function ValidationDialog({
           <p className="muted modalIntro">
             {cible}
             {recommandation.reference ? ` · ${recommandation.reference}` : ""} ·{" "}
-            {recommandation.quantite} unités · {formatEuro(recommandation.coutTotalEuros)} · délai{" "}
+            {quantiteRetenue} unités
+            {/* Le coût n'est chiffré que pour la quantité proposée : le front ne recalcule rien. */}
+            {modif ? " (quantité modifiée)" : ` · ${formatEuro(recommandation.coutTotalEuros)}`} · délai{" "}
             {formatJours(recommandation.delaiJours)}.{" "}
             {aConfirmer === "valider"
               ? "La décision sera enregistrée à votre nom dans le journal."
@@ -138,13 +165,13 @@ export function ValidationDialog({
       <dialog ref={dialogRef} className="modal" aria-labelledby={`${id}-titre`}>
         <form className="stack" onSubmit={confirmer}>
           <h2 id={`${id}-titre`} className="cardTitle">
-            Modifier puis valider
+            Modifier la quantité
           </h2>
           <p className="muted modalIntro">
             {cible}
             {recommandation.reference ? ` · ${recommandation.reference}` : ""} · délai{" "}
             {formatJours(recommandation.delaiJours)}. Pour changer de source, refusez puis
-            relancez la cascade.
+            relancez la cascade. La modification sera enregistrée quand vous validerez.
           </p>
 
           <label className="field" htmlFor={`${id}-qte`}>
@@ -184,7 +211,7 @@ export function ValidationDialog({
           <div className="row modalActions">
             <Button onClick={() => dialogRef.current?.close()}>Annuler</Button>
             <Button type="submit" variant="primary">
-              Valider la modification
+              Appliquer la modification
             </Button>
           </div>
         </form>

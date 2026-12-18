@@ -1,4 +1,4 @@
-# base de données PostgreSQL — STOCK-IA
+# base de données PostgreSQL — AMIA
 
 ## Création et application du schéma
 

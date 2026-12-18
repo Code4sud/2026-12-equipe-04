@@ -1,4 +1,4 @@
-# STOCK-IA — backend (API REST et moteur décisionnel)
+# AMIA — backend (API REST et moteur décisionnel)
 
 Moteur d'approvisionnement mutualisé des garages du ministère de l'Intérieur :
 cascade d'approvisionnement en 3 niveaux, alertes de rupture, stocks dormants,

@@ -1,4 +1,4 @@
-# Données du sujet STOCK-IA (hors dépôt)
+# Données du sujet AMIA (hors dépôt)
 
 Ce dossier reçoit les **5 CSV réels** du sujet, remis par l'organisation :
 

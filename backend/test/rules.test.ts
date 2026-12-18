@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests des formules normatives (§5 et Annexe B),
+ * AMIA — tests des formules normatives (§5 et Annexe B),
  * cas limites compris (division par zéro, valeurs manquantes).
  */
 

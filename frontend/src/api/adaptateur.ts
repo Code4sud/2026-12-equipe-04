@@ -1,5 +1,5 @@
 /**
- * Adaptateur entre l'API réelle STOCK-IA (branche feat/backend-poc) et les
+ * Adaptateur entre l'API réelle AMIA (branche feat/backend-poc) et les
  * types du domaine attendus par les écrans.
  *
  * Aucun calcul métier ici : seulement des renommages de champs et des choix
@@ -121,6 +121,7 @@ export interface PrevisionApi {
   consoMoyenneJour: number;
   regime: "nul" | "irregulier" | "regulier";
   historiqueMois: number;
+  historiqueMensuel?: Array<{ mois: string; quantite: number }>;
   indiceFiabilite: "eleve" | "moyen" | "faible";
   regleIndice: string;
   periodeReference: { du: string; au: string };
@@ -158,6 +159,10 @@ export interface NiveauApi {
   offres?: Array<{
     idFournisseur: string;
     idPiece: string;
+    designation?: string;
+    fabricant?: string | null;
+    typeFabricant?: string | null;
+    refFabricant?: string | null;
     prixUnitaireHt: number;
     quantiteCommandee: number;
     quantiteMin: number;
@@ -394,6 +399,12 @@ export function versCascade(api: CascadeApi): ReponseCascade {
     ),
     note: o.note,
     noteDetail: o.detailCalcul,
+    designation: o.designation,
+    quantiteCommandee: o.quantiteCommandee,
+    fabricant: o.fabricant
+      ? `${o.fabricant}${o.typeFabricant ? ` (${o.typeFabricant === "OEM" ? "OEM" : "Équipementier"})` : ""}`
+      : undefined,
+    refFabricant: o.refFabricant ?? undefined,
   }));
 
   const equivalences: Equivalence[] = api.equivalentes.map((e, i) => ({
@@ -464,6 +475,7 @@ export function versDormants(api: {
     const redistribution: Redistribution | null = r
       ? {
           magasinCible: r.idMagasinCible,
+          quantite: r.quantiteProposee,
           coutTransfertEuro: r.coutTransfert,
           delaiJours: r.delaiTransfertJours,
           economieEviteeEuro: r.economieVitaeEuros,
@@ -503,60 +515,34 @@ const FIABILITE_VERS_FRONT: Record<PrevisionApi["indiceFiabilite"], Prevision["f
   faible: "faible",
 };
 
-/** Point d'un horizon (30/90/180 j) interpolé sur l'échelle mensuelle du
- *  graphique (mois 0 = aujourd'hui, 1, 3 et 6 = les trois horizons de l'API).
- *  Les ancres sont EXACTEMENT les valeurs renvoyées par l'API. */
-function serieMensuelle(
-  valeurs: PrevisionApi["valeurs"],
-): { prevu: PointSerie[]; au: (h: number) => unknown } {
-  const h = (jours: number) => valeurs.find((v) => v.horizonJours === jours);
-  const v30 = h(30);
-  const v90 = h(90);
-  const v180 = h(180);
-  const point = (mois: number): PointSerie => {
-    // Interpolation linéaire entre les ancres de l'API.
-    const ancres: Array<[number, number, number, number]> = [];
-    if (v30) ancres.push([1, v30.quantitePrevue, v30.intervalle.bas, v30.intervalle.haut]);
-    if (v90) ancres.push([3, v90.quantitePrevue, v90.intervalle.bas, v90.intervalle.haut]);
-    if (v180) ancres.push([6, v180.quantitePrevue, v180.intervalle.bas, v180.intervalle.haut]);
-    if (ancres.length === 0) return { label: `M+${mois}`, valeur: 0 };
-    if (mois === 0) return { label: "M", valeur: 0, min: 0, max: 0 };
-    if (mois <= ancres[0]![0]) {
-      const a = ancres[0]!;
-      const f = mois / a[0];
-      return {
-        label: `M+${mois}`,
-        valeur: Math.round(a[1] * f),
-        min: Math.round(a[2] * f),
-        max: Math.round(a[3] * f),
-      };
-    }
-    for (let i = 0; i < ancres.length - 1; i++) {
-      const a = ancres[i]!;
-      const b = ancres[i + 1]!;
-      if (mois >= a[0] && mois <= b[0]) {
-        const f = (mois - a[0]) / (b[0] - a[0]);
-        return {
-          label: `M+${mois}`,
-          valeur: Math.round(a[1] + (b[1] - a[1]) * f),
-          min: Math.round(a[2] + (b[2] - a[2]) * f),
-          max: Math.round(a[3] + (b[3] - a[3]) * f),
-        };
-      }
-    }
-    const z = ancres[ancres.length - 1]!;
+/** Prévision mois par mois (M+1 à M+6), à la même échelle que l'historique mensuel.
+ *  Les horizons de l'API sont cumulés (30, 90, 180 j) : chaque mois reçoit la part
+ *  de son tronçon, ex. M+2 et M+3 = (cumul 90 j − cumul 30 j) / 2. */
+function serieMensuelle(valeurs: PrevisionApi["valeurs"]): PointSerie[] {
+  const cumul = (jours: number) => valeurs.find((v) => v.horizonJours === jours);
+  const troncons: Array<[number, number, number]> = [
+    [0, 1, 30],
+    [1, 3, 90],
+    [3, 6, 180],
+  ];
+  return [1, 2, 3, 4, 5, 6].map((mois) => {
+    const [debut, fin, jours] = troncons.find(([d, f]) => mois > d && mois <= f)!;
+    const avant = troncons.find(([, f]) => f === debut);
+    const a = avant ? cumul(avant[2]) : undefined;
+    const b = cumul(jours);
+    if (!b) return { label: `M+${mois}`, valeur: 0 };
+    const part = (x: number, y: number) => Math.round((x - y) / (fin - debut));
     return {
       label: `M+${mois}`,
-      valeur: z[1],
-      min: z[2],
-      max: z[3],
+      valeur: part(b.quantitePrevue, a?.quantitePrevue ?? 0),
+      min: part(b.intervalle.bas, a?.intervalle.bas ?? 0),
+      max: part(b.intervalle.haut, a?.intervalle.haut ?? 0),
     };
-  };
-  return {
-    prevu: [1, 2, 3, 4, 5, 6].map(point),
-    au: (h) => h,
-  };
+  });
 }
+
+const moisCourt = (cle: string) =>
+  new Date(`${cle}-01T00:00:00Z`).toLocaleDateString("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export function versPrevisions(api: {
   dateDonnees: string;
@@ -583,8 +569,7 @@ export function versPrevisions(api: {
     ["3 mois", 90],
     ["6 mois", 180],
   ];
-  const previsions: Prevision[] = horizons.map(([horizon, jours]) => {
-    const serie = serieMensuelle(base.valeurs);
+  const previsions: Prevision[] = horizons.map(([horizon]) => {
     return {
       reference: base.idPiece,
       designation: base.designation,
@@ -598,11 +583,9 @@ export function versPrevisions(api: {
       regle: "Quantité prévue = consommation moyenne/jour × horizon (arrondie)",
       commentaireFiabilite: base.regleIndice,
       serie: {
-        historque: [],
-        preveu: serie.prevu,
-        labelDebut: base.periodeReference.du,
-        labelAujourdhui: base.periodeReference.au,
-        ...(jours ? {} : {}),
+        historque: (base.historiqueMensuel ?? []).map((m) => ({ label: m.mois, valeur: m.quantite })),
+        preveu: serieMensuelle(base.valeurs),
+        labelDebut: base.historiqueMensuel?.[0] ? moisCourt(base.historiqueMensuel[0].mois) : undefined,
       },
       calculs: [],
       sources: base.sources,

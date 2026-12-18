@@ -152,10 +152,6 @@ export function Cascade() {
     <>
       <div>
         <h1>Demande de pièce</h1>
-        <p className="muted" style={{ margin: "6px 0 0", fontSize: "14px" }}>
-          La cascade s'arrête au premier niveau qui couvre la quantité. Rien
-          n'est exécuté sans votre validation.
-        </p>
       </div>
 
       <Card>

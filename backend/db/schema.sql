@@ -1,4 +1,4 @@
--- STOCK-IA — schéma PostgreSQL (§9.6 de la spécification)
+-- AMIA — schéma PostgreSQL (§9.6 de la spécification)
 -- Toutes les formules de calcul vivent dans src/domain/rules.ts (hors SQL),
 -- pour rester unitaires et reproductibles quel que soit le stockage.
 --

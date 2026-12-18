@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — génération d'un jeu de 5 CSV ENTIÈREMENT FICTIF, conforme aux
+ * AMIA — génération d'un jeu de 5 CSV ENTIÈREMENT FICTIF, conforme aux
  * schémas et aux règles du contrôle (`src/data/validation.ts`, §8 de la doc).
  *
  * Usage : npm run db:fake [-- dossier]      (défaut : backend/data-fictif)
@@ -204,7 +204,7 @@ const ecrire = (nom: string, lignes: string[]): void => {
   console.log(`  ${nom.padEnd(32)} ${String(lignes.length - 1).padStart(6)} lignes`);
 };
 
-console.log(`[STOCK-IA] jeu FICTIF → ${DOSSIER}`);
+console.log(`[AMIA] jeu FICTIF → ${DOSSIER}`);
 ecrire('referentiel_magasins.csv', [
   'id_magasin;zone_anon;delai_transfert_interne_jours;cout_expedition_estime',
   ...MAGASINS.map((m) => `${m.id};${m.zone};${m.delai};${m.cout.toFixed(2)}`),
@@ -222,5 +222,5 @@ ecrire('catalogue_fournisseurs.csv', [
   'id_fournisseur;id_piece;prix_unitaire_ht;delai_livraison_jours;quantite_min_commande;disponibilite',
   ...catalogue,
 ]);
-console.log(`[STOCK-IA] ${toutesPieces.length} références fictives, ${MAGASINS.length} magasins, ${FOURNISSEURS.length} fournisseurs.`);
+console.log(`[AMIA] ${toutesPieces.length} références fictives, ${MAGASINS.length} magasins, ${FOURNISSEURS.length} fournisseurs.`);
 void derniereSortie;

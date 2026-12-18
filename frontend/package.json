@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "STOCK-IA — front du module d'approvisionnement mutualisé (SGAMI Sud)",
+  "description": "AMIA — front du module d'approvisionnement mutualisé (SGAMI Sud)",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",

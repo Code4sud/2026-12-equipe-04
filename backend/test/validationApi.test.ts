@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests de bout en bout de l'API de validation et de réparation.
+ * AMIA — tests de bout en bout de l'API de validation et de réparation.
  *
  * On démarre l'application sur un port éphémère, avec un dossier CSV temporaire
  * et un dossier de corrections temporaire : aucun fichier réel n'est touché.

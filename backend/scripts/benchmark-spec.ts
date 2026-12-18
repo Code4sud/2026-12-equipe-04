@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — banc de conformité à la spécification fonctionnelle.
+ * AMIA — banc de conformité à la spécification fonctionnelle.
  *
  * Couvre les exigences F1 à F8, les quatre règles non négociables (§8.3),
  * les garde-fous de l'assistant (§7) et les cinq scénarios obligatoires (§11).
@@ -106,7 +106,7 @@ const nombre = (v: string): number => Number(v.replace(',', '.'));
 /* ─────────────── déroulé ─────────────── */
 
 async function main(): Promise<void> {
-  console.log(`STOCK-IA — bench de conformité à la spécification (API ${API})\n`);
+  console.log(`AMIA — bench de conformité à la spécification (API ${API})\n`);
 
   /* ════════════════ F1. Consolidation et équivalences ════════════════ */
   section('F1 — Consolidation des stocks et résolution des équivalences');

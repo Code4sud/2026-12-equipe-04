@@ -9,7 +9,7 @@ import {
   type Column,
 } from "../ui";
 import { getAlertes, getQualite, getSynthese, getValidations } from "../api";
-import { usePerimetre } from "../layout/PerimetreSelect";
+import { PerimetreSelect, usePerimetre } from "../layout/PerimetreSelect";
 import { formatEuro, formatNombre } from "../domain/format";
 import type {
   LigneMagasinSynthese,
@@ -25,7 +25,7 @@ type FiltreCategorie = "Toutes" | "AUTO" | "MOTO";
  *  SANS panneau assistant sur cet écran. Les valeurs affichées proviennent de
  *  l'API (mode maquette : `src/api/mocks/`), jamais calculées ni saisies en dur. */
 export function Dashboard() {
-  const { perimetre } = usePerimetre();
+  const { perimetre, setPerimetre } = usePerimetre();
   const [alertes, setAlertes] = useState<ReponseAlertes | null>(null);
   const [qualite, setQualite] = useState<ReponseQualite | null>(null);
   const [validations, setValidations] = useState<ReponseValidations | null>(null);
@@ -56,14 +56,13 @@ export function Dashboard() {
       <div className="pageHead">
         <div>
           <h1>Tableau de bord consolidé</h1>
-          <p className="muted pageSubtitle">
-            3 magasins pilotes · sources : stocks_magasins.csv, mouvements_stocks.csv ·
-            période de référence : 12 derniers mois
-          </p>
         </div>
-        <a className="btn btn-primary" href="#/cascade">
-          Nouvelle demande
-        </a>
+        <div className="row">
+          <PerimetreSelect value={perimetre} onChange={setPerimetre} />
+          <a className="btn btn-primary" href="#/cascade">
+            Nouvelle demande
+          </a>
+        </div>
       </div>
 
       <div className="kpiRowGrid">

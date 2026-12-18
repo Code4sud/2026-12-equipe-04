@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — banc de test LLM (capabilities F5 et scénario 5 du cahier des
+ * AMIA — banc de test LLM (capabilities F5 et scénario 5 du cahier des
  * charges v2.0). À lancer contre une API démarrée avec une config Oreus
  * valide, idéalement sur les CSV réels des 3 magasins pilotes :
  *
@@ -244,7 +244,7 @@ async function main(): Promise<void> {
   // ── Synthèse ─────────────────────────────────────────────────
   const durs = verdicts.filter((v) => v.dur);
   const ecarts = verdicts.filter((v) => v.dur && !v.ok);
-  console.log('\n════ BANC DE TEST LLM — STOCK-IA (cahier des charges v2.0) ════');
+  console.log('\n════ BANC DE TEST LLM — AMIA (cahier des charges v2.0) ════');
   for (const v of verdicts) {
     console.log(`${v.ok ? '✔' : '✘'} [${v.groupe}] ${v.nom} — ${v.detail}`);
   }

@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — contrôle de validation d'un dépôt CSV (§8 de la documentation
+ * AMIA — contrôle de validation d'un dépôt CSV (§8 de la documentation
  * `Jay/documents/structure-des-csv.md`).
  *
  * Ce module ne REMPLACE pas le contrôle qualité de `qualite.ts` : il travaille

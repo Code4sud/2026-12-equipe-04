@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — npm run db:import : importe les 5 CSV du sujet dans PostgreSQL
+ * AMIA — npm run db:import : importe les 5 CSV du sujet dans PostgreSQL
  * (§6.1 / F1). Contrôle qualité appliqué en amont : anomalies tracées dans
  * `anomalies_qualite`, lignes invalides en quarantaine (jamais de nettoyage
  * silencieux).
@@ -54,18 +54,18 @@ async function main(): Promise<void> {
   if (validation.bloquant) {
     const bloquants = validation.constats.filter((c) => c.gravite === 'BLOQUANT');
     console.error(
-      `[STOCK-IA] validation REFUSÉE : ${bloquants.length} constat(s) bloquant(s). Import annulé, rien n'a été écrit.`
+      `[AMIA] validation REFUSÉE : ${bloquants.length} constat(s) bloquant(s). Import annulé, rien n'a été écrit.`
     );
     for (const c of bloquants.slice(0, 20)) {
       console.error(`  ${c.fichier}:${c.ligne ?? '-'} ${c.regle} ${c.champ ?? ''} — ${c.message}`);
     }
     if (bloquants.length > 20) console.error(`  … et ${bloquants.length - 20} autres.`);
-    console.error(`[STOCK-IA] détail complet : npm run db:check`);
+    console.error(`[AMIA] détail complet : npm run db:check`);
     process.exit(1);
   }
   if (validation.resume.avertissements > 0) {
     console.warn(
-      `[STOCK-IA] validation acceptée avec ${validation.resume.avertissements} avertissement(s) (voir npm run db:check).`
+      `[AMIA] validation acceptée avec ${validation.resume.avertissements} avertissement(s) (voir npm run db:check).`
     );
   }
 
@@ -76,11 +76,11 @@ async function main(): Promise<void> {
     dossier === dossierSource ? 'csv-import' : 'csv-corrige'
   );
 
-  console.log(`[STOCK-IA] import terminé : ${resume.stocks} stocks, ${resume.mouvements} mouvements, ${resume.pieces} pièces (jeu : ${resume.jeu}).`);
-  console.log(`[STOCK-IA] qualité : ${resume.anomalies} anomalies documentées (consultable via GET /api/qualite).`);
+  console.log(`[AMIA] import terminé : ${resume.stocks} stocks, ${resume.mouvements} mouvements, ${resume.pieces} pièces (jeu : ${resume.jeu}).`);
+  console.log(`[AMIA] qualité : ${resume.anomalies} anomalies documentées (consultable via GET /api/qualite).`);
 }
 
 main().catch((e) => {
-  console.error('[STOCK-IA] échec de l\'import :', (e as Error).message);
+  console.error('[AMIA] échec de l\'import :', (e as Error).message);
   process.exit(1);
 });

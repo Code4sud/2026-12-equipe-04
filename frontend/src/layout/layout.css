@@ -313,3 +313,31 @@
 .mobileBar .kbd {
   display: none;
 }
+
+/* Date des données au-dessus du bloc utilisateur : l'en-tête reste aéré. */
+.headerMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* Logo Hackaton (image fournie) à la place du bloc marque texte du DSFR. */
+.fr-header__brand .fr-header__logo {
+  display: none;
+}
+.fr-header__operator img,
+.logoHackaton {
+  max-width: none !important;
+  width: auto;
+  height: 4.5rem;
+  /* Jamais déformé, quelle que soit la largeur imposée par le DSFR. */
+  object-fit: contain;
+}
+/* Texte noir sur fond transparent : fond blanc en thème sombre pour rester lisible. */
+[data-fr-theme="dark"] .fr-header__operator img,
+[data-fr-theme="dark"] .logoHackaton {
+  background: #fff;
+  padding: 4px;
+  border-radius: 4px;
+}

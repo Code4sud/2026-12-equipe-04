@@ -2,6 +2,7 @@ import type {
   AssistantReponse,
   AssistantRequete,
   Demande,
+  Dormant,
   Health,
   Recommandation,
   ReponseAlertes,
@@ -198,7 +199,31 @@ export function creerProposition(
       typeof recommandation.coutTotalEuros === "number" ? recommandation.coutTotalEuros : null,
     delaiJours: typeof recommandation.delaiJours === "number" ? recommandation.delaiJours : null,
     recommandation,
-  }).then(versProposition);
+  }).then(versProposition).then(signalerValidations);
+}
+
+/** Événement émis après toute création ou décision de proposition :
+ *  le compteur de la barre latérale se recharge en l'écoutant. */
+export const EVENEMENT_VALIDATIONS = "validations-modifiees";
+function signalerValidations<T>(v: T): T {
+  window.dispatchEvent(new Event(EVENEMENT_VALIDATIONS));
+  return v;
+}
+
+/** POST /api/validations — consigne la redistribution d'un stock dormant comme
+ *  proposition de transfert, à décider dans Contrôle (rien n'est exécuté ici). */
+export function creerPropositionRedistribution(d: Dormant, utilisateur: string): Promise<Validation> {
+  const r = d.redistribution!;
+  return apiPost<PropositionApi & { dateDonnees: string }>("api/validations", {
+    type: "transfert",
+    cible: `Transfert ${d.magasin} → ${r.magasinCible}`,
+    idPiece: d.reference,
+    quantite: r.quantite ?? d.quantite,
+    utilisateur,
+    commentaire: "Redistribution d'un stock dormant",
+    coutEstime: typeof r.coutTransfertEuro === "number" ? r.coutTransfertEuro : null,
+    delaiJours: typeof r.delaiJours === "number" ? r.delaiJours : null,
+  }).then(versProposition).then(signalerValidations);
 }
 
 /** POST /api/validations/decision — l'acte humain (F7) : valider ou refuser. */
@@ -209,7 +234,7 @@ export function postValidation(requete: RequeteValidation): Promise<Validation> 
     statut: requete.action === "refuser" ? "refusee" : "validee",
     utilisateur: requete.utilisateur,
     ...(requete.commentaire ? { commentaire: requete.commentaire } : {}),
-  }).then(versProposition);
+  }).then(versProposition).then(signalerValidations);
 }
 
 /** POST /api/receptions — double réception : contrôle physique + ligne rapprochée. */

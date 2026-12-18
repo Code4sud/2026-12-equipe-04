@@ -574,7 +574,7 @@ export const alertes: ReponseAlertes = {
       designation: "[Désignation normalisée]",
       magasin: "MAG_02",
       criticite: "moderee",
-      couvertureRestanteJours: "non calculable : consommation nulle sur la période",
+      couvertureRestanteJours: "-",
       delaiFournisseurJours: 10,
       actionSuggeree: "Suivi rapproché",
       calculs: [

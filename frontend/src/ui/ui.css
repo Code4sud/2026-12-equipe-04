@@ -580,3 +580,14 @@
     animation: menuIn 200ms ease-out;
   }
 }
+
+.tablePagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-2) 20px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}

@@ -8,7 +8,7 @@ import { Pilotage } from "./pages/Pilotage";
 import { Controle } from "./pages/Controle";
 
 /** Routes en HashRouter (déploiement GitHub Pages).
- *  Main → / (sans panneau assistant) · Cascade → /cascade · Pilotage → /pilotage · Controle → /controle */
+ *  Main → / · Cascade → /cascade · Pilotage → /pilotage · Controle → /controle */
 export function App() {
   return (
     <PerimetreProvider>

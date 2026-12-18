@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Front STOCK-IA. Servi derrière l'ingress nginx (même origine que l'API) :
+// Front AMIA. Servi derrière l'ingress nginx (même origine que l'API) :
 // base "/" et proxy /api vers l'API Express en développement.
 export default defineConfig({
   base: "/",

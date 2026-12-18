@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — contrôle qualité des données à l'import (F1, §6.3).
+ * AMIA — contrôle qualité des données à l'import (F1, §6.3).
  *
  * Chaque anomalie est : détectée → documentée → traitée → mesurée.
  * Aucun nettoyage silencieux : toute correction est tracée dans le rapport,

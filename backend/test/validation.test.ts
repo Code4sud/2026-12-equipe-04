@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests du contrôle de validation d'un dépôt CSV (§8).
+ * AMIA — tests du contrôle de validation d'un dépôt CSV (§8).
  */
 
 import { describe, expect, it } from 'vitest';

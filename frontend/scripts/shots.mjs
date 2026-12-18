@@ -1,5 +1,5 @@
 /**
- * Captures d'écran du front STOCK-IA connecté à l'API (branche feat/backend-poc).
+ * Captures d'écran du front AMIA connecté à l'API (branche feat/backend-poc).
  * Chromium headless, écrit dans captures/ à la racine du dépôt.
  */
 import { chromium } from 'playwright-core'

@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — assistant conversationnel (F5 / §7).
+ * AMIA — assistant conversationnel (F5 / §7).
  *
  * Chaîne : question en français → identification de l'intention + paramètres →
  * appel d'une fonction de calcul déTERMINISTE (domain/) → résultat structuré

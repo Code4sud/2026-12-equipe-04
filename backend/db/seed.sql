@@ -1,4 +1,4 @@
--- STOCK-IA — jeu de test SQL fictif (non issu des données du sujet)
+-- AMIA — jeu de test SQL fictif (non issu des données du sujet)
 -- Usage : psql "$DATABASE_URL" -f db/schema.sql -f db/seed.sql
 -- Ce jeu est IDENTIFIÉ COMME FICTIF : il sert aux tests SQL manuels et à la
 -- recette hors présence des CSV réels. Le jeu de démonstration complet est

@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — types du domaine (§9.6 / §4 de la spécification)
+ * AMIA — types du domaine (§9.6 / §4 de la spécification)
  * Aucune logique de calcul ici : les formules vivent dans rules.ts.
  */
 
@@ -162,6 +162,11 @@ export interface LigneNiveau2 {
 export interface OffreEvaluee {
   idFournisseur: string;
   idPiece: string;
+  /** Désignation et constructeur de l'article (référentiels pièces et équivalences), pour le bon de commande. */
+  designation: string;
+  fabricant: string | null;
+  typeFabricant: TypeFabricant | null;
+  refFabricant: string | null;
   prixUnitaireHt: number;
   quantiteCommandee: number;
   quantiteMin: number;
@@ -270,6 +275,8 @@ export interface Prevision {
   consoMoyenneJour: number;
   regime: 'nul' | 'irregulier' | 'regulier';
   historiqueMois: number;
+  /** Sorties des 6 derniers mois complets avant la date des données (mois « AAAA-MM »). */
+  historiqueMensuel: Array<{ mois: string; quantite: number }>;
   dispersionMensuelle: number | null;
   indiceFiabilite: IndiceFiabilite;
   regleIndice: string;

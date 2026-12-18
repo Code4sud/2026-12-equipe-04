@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — démarrage Express (§9.8).
+ * AMIA — démarrage Express (§9.8).
  * PostgreSQL si disponible, repli sur les CSV (ou le jeu de démonstration)
  * afin que la démonstration ne dépende jamais d'un souci d'infrastructure.
  */
@@ -48,7 +48,7 @@ async function preparerDonnees(): Promise<ContexteApp> {
         const { jeu, rapport } = await chargerDepuisPostgres(config.databaseUrl);
         if (jeu.pieces.length > 0) return { jeu, rapport, source: 'postgres' };
       } catch (e) {
-        console.warn('[STOCK-IA] PostgreSQL indisponible, repli sur les CSV :', (e as Error).message);
+        console.warn('[AMIA] PostgreSQL indisponible, repli sur les CSV :', (e as Error).message);
       }
     }
   }
@@ -65,7 +65,7 @@ async function preparerDonnees(): Promise<ContexteApp> {
   }
 
   // 3. Jeu de démonstration de secours (§6.2) : fictif, identifié comme tel
-  console.warn('[STOCK-IA] Aucun CSV trouvé : chargement du jeu de démonstration FICTIF.');
+  console.warn('[AMIA] Aucun CSV trouvé : chargement du jeu de démonstration FICTIF.');
   const fichiers = genererJeuDeDemo(config.fallbackDateDonnees);
   const demo = construireJeuDepuisFichiers(fichiers, config.fallbackDateDonnees);
   return { jeu: demo.jeu, rapport: demo.rapport, source: 'vide' };
@@ -88,13 +88,13 @@ async function demarrer(): Promise<void> {
   };
   const app = creerApp(contexteMutable);
   app.listen(config.port, () => {
-    console.log(`[STOCK-IA] API démarrée sur http://localhost:${config.port} (source : ${contexteMutable.source}).`);
-    console.log(`[STOCK-IA] Date des données : ${contexteMutable.jeu.dateDonnees || 'non disponible'}.`);
-    console.log("[STOCK-IA] Aucune recommandation n'est exécutée sans validation humaine (F7).");
+    console.log(`[AMIA] API démarrée sur http://localhost:${config.port} (source : ${contexteMutable.source}).`);
+    console.log(`[AMIA] Date des données : ${contexteMutable.jeu.dateDonnees || 'non disponible'}.`);
+    console.log("[AMIA] Aucune recommandation n'est exécutée sans validation humaine (F7).");
   });
 }
 
 demarrer().catch((e) => {
-  console.error('[STOCK-IA] échec du démarrage', e);
+  console.error('[AMIA] échec du démarrage', e);
   process.exit(1);
 });

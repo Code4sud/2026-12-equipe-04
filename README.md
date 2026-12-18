@@ -4,7 +4,7 @@ Projet de l'équipe 04, réalisé pendant le hackathon (L'Épopée, Marseille, 1
 
 ## Le projet
 
-STOCK-IA : approvisionnement mutualisé des pièces détachées auto et moto des garages du ministère de l'Intérieur. Une cascade d'approvisionnement en 3 niveaux (stock local → mutualisation entre magasins → fournisseurs), des alertes de rupture, des stocks dormants valorisés et un assistant en français qui n'invente aucun chiffre. Décision toujours soumise à validation humaine.
+AMIA : approvisionnement mutualisé des pièces détachées auto et moto des garages du ministère de l'Intérieur. Une cascade d'approvisionnement en 3 niveaux (stock local → mutualisation entre magasins → fournisseurs), des alertes de rupture, des stocks dormants valorisés et un assistant en français qui n'invente aucun chiffre. Décision toujours soumise à validation humaine.
 
 ## Lancer le projet
 

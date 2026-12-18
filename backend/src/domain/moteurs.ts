@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — moteurs déterministes (§4, F2, F3, F4, F7).
+ * AMIA — moteurs déterministes (§4, F2, F3, F4, F7).
  *
  * Tout est calculé ici à partir du JeuDonnees, avec traçabilité des calculs et
  * des sources (règle 4). Aucun appel LLM, aucune valeur inventée : une grandeur
@@ -36,7 +36,6 @@ import {
   consommationMoyenneJour,
   couvertureJours,
   disponibiliteImmediate,
-  estSurstock,
   moisDepuis,
   normaliser,
   noteFournisseur,
@@ -219,7 +218,8 @@ export function executerCascade(
           coefficientSecurite
         );
         const securite = securiteRes.calculable ? securiteRes.valeur : 0;
-        const cessible = quantiteCessible(dispo, securite);
+        // On ne cède que des unités entières (la base stocke des quantités entières).
+        const cessible = Math.floor(quantiteCessible(dispo, securite));
         if (cessible <= 0) continue;
         const quantiteCedee = Math.min(cessible, resteApresLocal);
         const couvApres = couvertureJours(
@@ -289,7 +289,8 @@ export function executerCascade(
     };
     sources.push(source('referentiel_magasins.csv', jeu.magasins.map((_m, i) => i + 1)));
 
-    if (retenus.length > 0) {
+    // Transfert partiel : on poursuit au niveau 3 pour le reste (§4).
+    if (niveau2.resultat === 'couvert') {
       const premierCandidat = retenus[0]!;
       const meilleure = meilleureOffre;
       const recommandation: Recommandation = {
@@ -353,12 +354,12 @@ export function executerCascade(
   }
 
   // ── Niveau 3 : fournisseurs ─────────────────────────────────
-  const quantiteRestante = Math.max(1, quantiteDemandee - niveau2.quantiteCouverte);
+  const quantiteRestante = Math.max(1, resteApresLocal - niveau2.quantiteCouverte);
   const offres = evaluerOffresFournisseurs(jeu, candidats, quantiteRestante);
   const offreRetenue = offres[0] ?? null;
   const niveau3: LigneNiveau3 = {
     niveau: 3,
-    resultat: offreRetenue ? (niveau2.quantiteCouverte > 0 ? 'couvert_partiellement' : 'couvert') : 'non_evaluable',
+    resultat: offreRetenue ? 'couvert' : 'non_evaluable',
     offres,
     offreRetenue,
     detail: offreRetenue
@@ -369,7 +370,7 @@ export function executerCascade(
     calculs.push(offreRetenue.detailCalcul);
   }
 
-  const recommandation: Recommandation | null = offreRetenue && niveau2.quantiteCouverte < quantiteDemandee
+  const recommandation: Recommandation | null = offreRetenue
     ? {
         nature: 'ACHAT',
         idMagasinDemandeur: demande.idMagasin,
@@ -434,9 +435,14 @@ export function evaluerOffresFournisseurs(
         normDispo: disponibiliteImmediate(o.disponibilite),
       };
       const note = noteFournisseur(composantes);
+      const eq = jeu.equivalences.find((e) => e.idPiece === o.idPiece);
       return {
         idFournisseur: o.idFournisseur,
         idPiece: o.idPiece,
+        designation: jeu.pieces.find((p) => p.idPiece === o.idPiece)?.designation ?? o.idPiece,
+        fabricant: eq?.fabricantAnon ?? null,
+        typeFabricant: eq?.typeFabricant ?? null,
+        refFabricant: eq?.refFabricant ?? null,
         prixUnitaireHt: o.prixUnitaireHt,
         quantiteCommandee,
         quantiteMin: o.quantiteMin,
@@ -577,11 +583,10 @@ export function calculerDormants(
     const dormanceBrute = moisDepuis(derniereSortie, base.toISOString().slice(0, 10));
     // Aucune sortie connue → dormance maximale (null), jamais un chiffre inventé
     const dormanceMois = Number.isFinite(dormanceBrute) ? dormanceBrute : null;
-    const conso = consoCalendaireDerniersMois(jeu, s.idMagasin, s.idPiece);
-    const surstock = estSurstock(dispo, conso.valeur.calculable ? conso.valeur.valeur : 0);
 
     const critereDormance = dormanceMois === null ? true : dormanceMois >= seuilMois;
-    if (!critereDormance && !surstock) continue;
+    // Seul le seuil de dormance filtre : un surstock récent n'est pas un dormant.
+    if (!critereDormance) continue;
 
     // Propositions de redistribution vers les magasins en alerte ou à consommation élevée
     const redistributions: PropositionRedistribution[] = [];
@@ -667,6 +672,12 @@ export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | nu
     });
 
     const dispersion = dispersionMensuelle(sorties);
+    // 6 mois complets précédant le mois de la date de base (le mois en cours, partiel, fausserait la courbe).
+    const historiqueMensuel = Array.from({ length: 6 }, (_, k) => {
+      const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - 6 + k, 1));
+      const cle = d.toISOString().slice(0, 7);
+      return { mois: cle, quantite: sorties.filter((m) => m.dateMvt.startsWith(cle)).reduce((a, m) => a + m.quantite, 0) };
+    });
     const indice = mois >= 12 && dispersion !== null && dispersion < 0.5
       ? 'eleve' : mois >= 6 ? 'moyen' : 'faible';
     const regleIndice = mois >= 12
@@ -683,6 +694,7 @@ export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | nu
       consoMoyenneJour: conso.valeur.calculable ? conso.valeur.valeur : 0,
       regime: conso.valeur.calculable ? (histo.length === 0 ? 'nul' : (dispersion !== null && dispersion < 0.5 ? 'regulier' : 'irregulier')) : 'nul',
       historiqueMois: mois,
+      historiqueMensuel,
       dispersionMensuelle: dispersion,
       indiceFiabilite: indice,
       regleIndice,
@@ -692,7 +704,6 @@ export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | nu
       dateDonnees: jeu.dateDonnees,
     });
   }
-  void base;
   prev.sort((a, b) => a.idMagasin.localeCompare(b.idMagasin) || a.idPiece.localeCompare(b.idPiece));
   parCle.set(cleCache, prev);
   return prev;

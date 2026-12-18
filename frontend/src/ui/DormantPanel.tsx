@@ -7,8 +7,11 @@ import {
   formatNombre,
 } from "../domain/format";
 import type { Dormant } from "../domain/types";
+import { useNavigate } from "react-router-dom";
+import { creerPropositionRedistribution } from "../api";
+import { notifier } from "./Toaster";
 
-export type SeuilDormance = "6 mois" | "12 mois" | "24 mois" | "Surstock";
+export type SeuilDormance = "6 mois" | "12 mois" | "24 mois";
 
 /** Panneau « Stocks dormants » (wireframe Pilotage, F4.2) : valeur immobilisée,
  *  ancienneté de la dormance, redistribution proposée avec coût, délai et
@@ -24,6 +27,7 @@ export function DormantPanel({
   seuilMois: SeuilDormance;
   onSeuilChange: (seuil: SeuilDormance) => void;
 }) {
+  const navigate = useNavigate();
   const colonnes: ReadonlyArray<Column<Dormant>> = [
     {
       id: "reference",
@@ -51,9 +55,7 @@ export function DormantPanel({
       cell: (d) => formatEuro(d.valeurEuro),
       numeric: true,
     },
-    seuilMois === "Surstock"
-      ? { id: "couverture", header: "Couverture", width: "11%", cell: (d) => formatMois(d.couvertureMois), numeric: true }
-      : { id: "dormance", header: "Sans sortie", width: "11%", cell: (d) => formatMois(d.moisSansSortie), numeric: true },
+    { id: "dormance", header: "Sans sortie", width: "11%", cell: (d) => formatMois(d.moisSansSortie), numeric: true },
     {
       id: "redistribution",
       header: "Redistribution proposée",
@@ -81,14 +83,19 @@ export function DormantPanel({
       width: "12%",
       cell: (d) =>
         d.redistribution ? (
-          // La proposition existe déjà côté système (F7.1) : on l'examine et la décide dans Contrôle.
-          <a
+          // Consigne la redistribution comme proposition, puis l'ouvre dans Contrôle pour décision.
+          <button
+            type="button"
             className="btn btn-secondary"
-            href="#/controle"
             aria-label={`Examiner la redistribution de ${d.reference} dans les validations`}
+            onClick={() =>
+              void creerPropositionRedistribution(d, "Gestionnaire central")
+                .then(() => navigate("/controle"))
+                .catch(() => notifier("La proposition de transfert n'a pas pu être créée.", "error"))
+            }
           >
             Examiner
-          </a>
+          </button>
         ) : null,
     },
   ];
@@ -111,7 +118,6 @@ export function DormantPanel({
             { value: "6 mois", label: "6 mois" },
             { value: "12 mois", label: "12 mois" },
             { value: "24 mois", label: "24 mois" },
-            { value: "Surstock", label: "Surstock" },
           ]}
         />
       </div>

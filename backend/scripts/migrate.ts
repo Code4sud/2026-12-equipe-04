@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — npm run db:migrate : applique db/schema.sql sur PostgreSQL.
+ * AMIA — npm run db:migrate : applique db/schema.sql sur PostgreSQL.
  * Idempotent : le schéma drop/recrée ses tables, relançable sans souci.
  */
 
@@ -18,13 +18,13 @@ async function main(): Promise<void> {
   await client.connect();
   try {
     await client.query(schema);
-    console.log('[STOCK-IA] schéma PostgreSQL appliqué (db/schema.sql).');
+    console.log('[AMIA] schéma PostgreSQL appliqué (db/schema.sql).');
   } finally {
     await client.end();
   }
 }
 
 main().catch((e) => {
-  console.error('[STOCK-IA] échec de la migration :', (e as Error).message);
+  console.error('[AMIA] échec de la migration :', (e as Error).message);
   process.exit(1);
 });

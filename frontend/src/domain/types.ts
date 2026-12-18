@@ -1,5 +1,5 @@
 /**
- * Types du domaine STOCK-IA.
+ * Types du domaine AMIA.
  *
  * Sources de vérité :
  *  - §4.4 de docs/specification.md (contrat de réponse de `POST /api/cascade`,
@@ -185,6 +185,12 @@ export interface OffreFournisseur {
   /** Detail de la note : composantes prix · délai · dispo (normalisation §5.2). */
   note: number | NonCalculable;
   noteDetail?: string;
+  designation?: string;
+  /** Quantité réellement commandée (minimum fournisseur appliqué). */
+  quantiteCommandee?: number;
+  /** Constructeur, ex. « FAB_STD (Équipementier) ». */
+  fabricant?: string;
+  refFabricant?: string;
 }
 
 /** Réponse de `POST /api/cascade` : contrat exact du §4.4, plus les blocs
@@ -234,6 +240,8 @@ export interface ReponseAlertes extends Tracage {
 
 export interface Redistribution {
   magasinCible: string;
+  /** Quantité proposée au transfert. */
+  quantite?: number;
   coutTransfertEuro: number | NonCalculable;
   delaiJours: number | NonCalculable;
   /** Économie évitée face à un achat neuf (F4.2). */

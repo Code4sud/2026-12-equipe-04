@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — API REST Express (§9.5).
+ * AMIA — API REST Express (§9.5).
  * Validation des entrées (zod), erreurs centralisées, traçabilité systématique.
  * Le front ne calcule rien : chaque réponse de calcul porte dateDonnees,
  * sources et calcul (règle 4).
@@ -439,7 +439,7 @@ export function creerApp(contexte: ContexteApp): express.Express {
       res.status(err.status).json({ erreur: err.message });
       return;
     }
-    console.error('[STOCK-IA] erreur interne', err);
+    console.error('[AMIA] erreur interne', err);
     res.status(500).json({ erreur: 'Erreur interne du serveur.' });
   });
 

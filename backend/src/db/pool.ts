@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — pool PostgreSQL (client pg, §9.2).
+ * AMIA — pool PostgreSQL (client pg, §9.2).
  * Un seul point de création du pool, requis par scripts/ et src/db/jeuPostgres.ts.
  */
 

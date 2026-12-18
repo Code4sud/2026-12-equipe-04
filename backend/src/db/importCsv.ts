@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — import d'un jeu consolidé dans PostgreSQL (F1 / §9.6).
+ * AMIA — import d'un jeu consolidé dans PostgreSQL (F1 / §9.6).
  * Extrait de scripts/import-csv.ts pour être appelé aussi bien par la ligne
  * de commande que par l'API (réinjection d'un lot corrigé).
  *

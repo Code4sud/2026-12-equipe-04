@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests du routeur d'intention et de la recherche (F5).
+ * AMIA — tests du routeur d'intention et de la recherche (F5).
  *
  * Ces tests verrouillent les écarts révélés par la confrontation au cahier
  * des charges v2.0 :

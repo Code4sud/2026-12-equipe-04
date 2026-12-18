@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — accès PostgreSQL (§9.2 / §9.6).
+ * AMIA — accès PostgreSQL (§9.2 / §9.6).
  * Lecture des tables vers le JeuDonnees, pour que les formules restent dans
  * domain/rules.ts quel que soit le stockage. Repli CSV si PostgreSQL est absent.
  */

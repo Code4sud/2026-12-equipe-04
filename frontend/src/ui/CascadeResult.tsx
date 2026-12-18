@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Badge, Button, Card, DataTable, ValidationDialog, type Column } from "./index";
+import { imprimerBonCommande } from "./bonCommandePdf";
 import type {
   BonDeCommande,
   Equivalence,
@@ -43,7 +45,7 @@ export function CascadeResult({
       />
       <div className="niveauxGrid">
         {reponse.niveaux.map((n) => (
-          <CarteNiveau key={n.niveau} niveau={n} />
+          <CarteNiveau key={n.niveau} niveau={n} retenu={reponse.recommandation?.niveau === n.niveau} />
         ))}
       </div>
       <CarteRecommandation
@@ -54,7 +56,14 @@ export function CascadeResult({
         statut={statut}
         enCours={enCours}
       />
-      {bonDeCommande && <CarteBonDeCommande bon={bonDeCommande} />}
+      {bonDeCommande && (
+        <CarteBonDeCommande
+          bon={bonDeCommande}
+          offre={reponse.classementFournisseurs.find(
+            (o) => o.reference === bonDeCommande.reference && o.fournisseur === bonDeCommande.fournisseur,
+          )}
+        />
+      )}
       <ClassementOffres
         reponse={reponse}
         statut={statut}
@@ -107,8 +116,8 @@ function BlocEquivalences({
   );
 }
 
-function CarteNiveau({ niveau }: { niveau: Niveau }) {
-  const retenu = niveau.resultat === "couvert";
+// Un seul niveau retenu : celui de la recommandation (la cascade s'arrête au premier niveau qui couvre).
+function CarteNiveau({ niveau, retenu }: { niveau: Niveau; retenu: boolean }) {
 
   return (
     <Card className={"niveauCard" + (retenu ? " isRetenu" : "")}>
@@ -131,7 +140,14 @@ function CarteNiveau({ niveau }: { niveau: Niveau }) {
         </div>
       )}
       {niveau.niveau === 3 && (
-        <a href="#niveau3" style={{ display: "inline-block", marginTop: 10, fontSize: "var(--fs-table)", fontWeight: 600 }}>
+        <a
+          href="#niveau3"
+          // Le routeur utilise le hash : on défile vers le tableau sans changer d'URL.
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("niveau3")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          style={{ display: "inline-block", marginTop: 10, fontSize: "var(--fs-table)", fontWeight: 600 }}>
           Voir le classement
         </a>
       )}
@@ -200,10 +216,17 @@ const COLONNES_OFFRES: ReadonlyArray<Column<OffreFournisseur>> = [
     header: "Note /100 (prix · délai · dispo)",
     width: "18%",
     cell: (o) => (
-      <span>
-        <strong>{formatNombre(o.note)}</strong>{" "}
-        <span className="muted">({o.noteDetail ?? "—"})</span>
-      </span>
+      o.noteDetail ? (
+        // Détail du calcul replié par défaut : la flèche du <summary> le déplie.
+        <details>
+          <summary className="noteSummary">
+            <strong>{formatNombre(o.note)}</strong>
+          </summary>
+          <span className="muted mono" style={{ fontSize: "var(--fs-caption)" }}>{o.noteDetail}</span>
+        </details>
+      ) : (
+        <strong>{formatNombre(o.note)}</strong>
+      )
     ),
     numeric: true,
   },
@@ -213,32 +236,25 @@ const COLONNES_OFFRES: ReadonlyArray<Column<OffreFournisseur>> = [
  *  l'API, avec sa traçabilité. Aucun calcul : valeurs affichées, mises en CSV. */
 const LIBELLE_STATUT: Record<string, string> = { proposee: "Proposée", validee: "Validée", refusee: "Refusée" };
 
-function exporterPropositionCsv(reponse: ReponseCascade, statut: string) {
+function imprimerProposition(reponse: ReponseCascade, statut: string) {
   const offre = [...reponse.classementFournisseurs].sort((a, b) => a.rang - b.rang)[0];
   if (!offre) return;
-  const lignes = [
-    ["Article", "Fournisseur", "Quantité demandée", "Quantité min. fournisseur", "Minimum appliqué",
-      "Prix unitaire HT", "Prix total HT", "Délai", "Disponibilité immédiate", "Note /100",
-      "Détail de la note", "Magasin destinataire", "Date des données", "Sources", "Calcul", "Statut"],
-    [offre.reference, offre.fournisseur, String(reponse.demande.quantite), String(offre.quantiteMin),
-      offre.quantiteMinAppliquee ? "Oui" : "Non", formatEuro(offre.prixUnitaireHT), formatEuro(offre.prixTotalHT),
-      formatJours(offre.delaiJours), offre.disposeImmediatement ? "Oui" : "Non", formatNombre(offre.note),
-      offre.noteDetail ?? "", reponse.demande.magasin, formatDate(reponse.dateDonnees),
-      reponse.sources.map((s) => `${s.fichier} l.${s.lignes.join(", ")}`).join(" · "),
-      reponse.calculs.join(" · "), LIBELLE_STATUT[statut] ?? statut],
-  ];
-  telechargerCsv(`proposition-commande-${offre.reference}-${reponse.demande.magasin}.csv`, lignes);
-}
-
-function telechargerCsv(nomFichier: string, lignes: string[][]) {
-  // « ; » et BOM UTF-8 : ouverture directe dans Excel en français.
-  const csv = "\uFEFF" + lignes.map((l) => l.map((v) => `"${v.replace(/"/g, '""')}"`).join(";")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nomFichier;
-  a.click();
-  URL.revokeObjectURL(url);
+  imprimerBonCommande({
+    titre: statut === "validee" ? "Bon de commande" : "Proposition de commande",
+    statut: LIBELLE_STATUT[statut] ?? statut,
+    fournisseur: offre.fournisseur,
+    magasin: reponse.demande.magasin,
+    reference: offre.reference,
+    designation: offre.designation ?? offre.reference,
+    fabricant: offre.fabricant,
+    refFabricant: offre.refFabricant,
+    quantite: offre.quantiteCommandee ?? reponse.demande.quantite,
+    quantiteMinAppliquee: offre.quantiteMinAppliquee,
+    prixUnitaireHT: offre.prixUnitaireHT,
+    prixTotalHT: offre.prixTotalHT,
+    delaiJours: offre.delaiJours,
+    dateDonnees: reponse.dateDonnees,
+  });
 }
 
 function ClassementOffres({
@@ -266,8 +282,8 @@ function ClassementOffres({
         footer={
           <>
             <span>{libelleSource}</span>
-            <Button onClick={() => exporterPropositionCsv(reponse, statut)} disabled={offres.length === 0}>
-              Générer la proposition de commande (CSV)
+            <Button onClick={() => imprimerProposition(reponse, statut)} disabled={offres.length === 0}>
+              Générer la proposition de commande (PDF)
             </Button>
           </>
         }
@@ -293,6 +309,13 @@ function CarteRecommandation({
 }) {
   const { recommandation: rec, niveaux } = reponse;
   const n2 = niveaux.find((n) => n.niveau === 2);
+  // Quantité modifiée (non encore validée) : affichée à la place de la proposée.
+  const [quantiteModifiee, setQuantiteModifiee] = useState<number | null>(null);
+  const [quantitePrecedente, setQuantitePrecedente] = useState<number | null>(null);
+  const changerQuantite = (q: number | null) => {
+    setQuantitePrecedente(quantiteModifiee ?? rec?.quantite ?? null);
+    setQuantiteModifiee(q);
+  };
 
   if (!rec) {
     return (
@@ -324,7 +347,12 @@ function CarteRecommandation({
       <div className="kpiRow">
         <div className="kpiMini">
           <div className="lbl">Quantité</div>
-          <div className="valeurG">{formatNombre(rec.quantite)}</div>
+          <div className="valeurG">{formatNombre(quantiteModifiee ?? rec.quantite)}</div>
+          {quantiteModifiee !== null && (
+            <div className="muted" style={{ fontSize: "var(--fs-caption)", whiteSpace: "nowrap" }}>
+              modifiée · valeur précédente : {formatNombre(quantitePrecedente ?? rec.quantite)}
+            </div>
+          )}
         </div>
         <div className="kpiMini">
           <div className="lbl">{rec.source === "TRANSFERT" ? "Coût transfert" : "Coût total HT"}</div>
@@ -337,9 +365,11 @@ function CarteRecommandation({
         <div className="kpiMini">
           <div className="lbl">Économie vs achat</div>
           <div className="valeurG valeurG-success">
-            {estNonCalculable(n2?.economieEuros)
-              ? String(n2?.economieEuros)
-              : formatEuro(n2?.economieEuros)}
+            {rec.source === "STOCK_LOCAL"
+              ? formatEuro(0)
+              : estNonCalculable(n2?.economieEuros)
+                ? String(n2?.economieEuros)
+                : formatEuro(n2?.economieEuros)}
           </div>
         </div>
       </div>
@@ -352,7 +382,7 @@ function CarteRecommandation({
         />
       )}
 
-      <details className="details" open>
+      <details className="details">
         <summary style={{ fontWeight: 600, fontSize: "14px", cursor: "pointer" }}>
           Calcul et sources
         </summary>
@@ -382,6 +412,7 @@ function CarteRecommandation({
           statut={statut}
           onValider={onValider}
           onModifierValider={onModifier}
+          onQuantiteModifiee={changerQuantite}
           onRefuser={onRefuser}
           enCours={enCours}
         />
@@ -440,7 +471,7 @@ function ControleCession({
 }
 
 /** Bon de commande structuré renvoyé par l'API après validation d'un achat (scénario 2). */
-function CarteBonDeCommande({ bon }: { bon: BonDeCommande }) {
+function CarteBonDeCommande({ bon, offre }: { bon: BonDeCommande; offre?: OffreFournisseur }) {
   const champs: [string, string][] = [
     ["Article", bon.reference],
     ["Désignation", bon.designationNormalisee],
@@ -461,13 +492,25 @@ function CarteBonDeCommande({ bon }: { bon: BonDeCommande }) {
       headerRight={
         <Button
           onClick={() =>
-            telechargerCsv(`bon-commande-${bon.reference}-${bon.magasin}.csv`, [
-              champs.map(([libelle]) => libelle),
-              champs.map(([, valeur]) => valeur),
-            ])
+            imprimerBonCommande({
+              titre: "Bon de commande",
+              statut: LIBELLE_STATUT[bon.statut] ?? bon.statut,
+              fournisseur: bon.fournisseur,
+              magasin: bon.magasin,
+              reference: bon.reference,
+              designation: bon.designationNormalisee,
+              fabricant: offre?.fabricant,
+              refFabricant: offre?.refFabricant,
+              quantite: bon.quantite,
+              quantiteMinAppliquee: bon.quantiteMinAppliquee,
+              prixUnitaireHT: bon.prixUnitaireHT,
+              prixTotalHT: bon.prixTotalHT,
+              delaiJours: bon.delaiJours,
+              dateDonnees: bon.dateDonnees,
+            })
           }
         >
-          Exporter (CSV)
+          Télécharger (PDF)
         </Button>
       }
     >

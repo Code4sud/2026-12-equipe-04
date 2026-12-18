@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — npm run db:samples : génère le jeu de démonstration (§6.2) et :
+ * AMIA — npm run db:samples : génère le jeu de démonstration (§6.2) et :
  *  - l'écrit en CSV dans un dossier local (ignoré par git) pour le démo ;
  *  - l'importe dans PostgreSQL si DATABASE_URL est joignable.
  *
@@ -26,24 +26,24 @@ async function main(): Promise<void> {
   for (const f of fichiers) {
     writeFileSync(join(dossier, f.nom), f.contenu, 'utf-8');
   }
-  console.log(`[STOCK-IA] jeu de démonstration FICTIF écrit dans ${dossier} (${fichiers.length} fichiers).`);
+  console.log(`[AMIA] jeu de démonstration FICTIF écrit dans ${dossier} (${fichiers.length} fichiers).`);
 
   // 2. Contrôle qualité du jeu généré (même chemin que les CSV réels)
   const { jeu, rapport } = construireJeu(lireDossierCsv(dossier));
   console.log(
-    `[STOCK-IA] contrôle qualité : ${jeu.stocks.length} stocks, ${jeu.mouvements.length} mouvements, ${rapport.anomalies.length} anomalies documentées.`
+    `[AMIA] contrôle qualité : ${jeu.stocks.length} stocks, ${jeu.mouvements.length} mouvements, ${rapport.anomalies.length} anomalies documentées.`
   );
 
   // 3. Import PostgreSQL si possible (idempotent, via les mêmes règles)
   if (!config.databaseUrl) {
-    console.log('[STOCK-IA] DATABASE_URL absente : import PostgreSQL ignoré (repli CSV prêt).');
+    console.log('[AMIA] DATABASE_URL absente : import PostgreSQL ignoré (repli CSV prêt).');
     return;
   }
   const client = new pg.Client({ connectionString: config.databaseUrl, connectionTimeoutMillis: 2000 });
   try {
     await client.connect();
   } catch {
-    console.log('[STOCK-IA] PostgreSQL injoignable : import ignoré, l\'API lira les CSV.');
+    console.log('[AMIA] PostgreSQL injoignable : import ignoré, l\'API lira les CSV.');
     return;
   }
   try {
@@ -52,13 +52,13 @@ async function main(): Promise<void> {
        ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`,
       [jeu.dateDonnees]
     );
-    console.log('[STOCK-IA] base marquée jeu = demo-fictif. Lancez npm run db:import pour charger les CSV générés dans PostgreSQL.');
+    console.log('[AMIA] base marquée jeu = demo-fictif. Lancez npm run db:import pour charger les CSV générés dans PostgreSQL.');
   } finally {
     await client.end();
   }
 }
 
 main().catch((e) => {
-  console.error('[STOCK-IA] échec de la génération :', (e as Error).message);
+  console.error('[AMIA] échec de la génération :', (e as Error).message);
   process.exit(1);
 });

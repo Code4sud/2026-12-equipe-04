@@ -1,4 +1,4 @@
-# STOCK-IA — image de l'API Express
+# AMIA — image de l'API Express
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package*.json ./

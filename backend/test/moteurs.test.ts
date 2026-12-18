@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — tests de la cascade (§4), des alertes (F3), des dormants (F4.2)
+ * AMIA — tests de la cascade (§4), des alertes (F3), des dormants (F4.2)
  * et du workflow de validation humaine (F7).
  */
 

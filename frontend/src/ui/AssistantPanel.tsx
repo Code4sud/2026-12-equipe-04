@@ -69,10 +69,10 @@ export function AssistantPanel() {
   return (
     <aside
       className="assistantPanel"
-      aria-label="Assistant STOCK-IA"
+      aria-label="Assistant AMIA"
     >
       <div className="assistantHead">
-        <span className="assistantTitre">ASSISTANT STOCK-IA</span>
+        <span className="assistantTitre">ASSISTANT AMIA</span>
         <div className="assistantActions">
           <Button
             iconOnly

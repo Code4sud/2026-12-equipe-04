@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
-import { getValidations } from "../api";
+import { NavLink, useLocation } from "react-router-dom";
+import { EVENEMENT_VALIDATIONS, getValidations } from "../api";
 
 interface SidebarItem {
   to: string;
@@ -16,12 +16,18 @@ export const ITEMS: SidebarItem[] = [
 
 export function Sidebar() {
   const [enAttente, setEnAttente] = useState<number | null>(null);
+  const { pathname } = useLocation();
 
+  // Rechargé à chaque page et après chaque création ou décision de proposition.
   useEffect(() => {
-    void getValidations()
-      .then((r) => setEnAttente(r.validations.filter((v) => v.statut === "proposee").length))
-      .catch(() => void 0);
-  }, []);
+    const charger = () =>
+      void getValidations()
+        .then((r) => setEnAttente(r.validations.filter((v) => v.statut === "proposee").length))
+        .catch(() => void 0);
+    charger();
+    window.addEventListener(EVENEMENT_VALIDATIONS, charger);
+    return () => window.removeEventListener(EVENEMENT_VALIDATIONS, charger);
+  }, [pathname]);
 
   return (
     <nav className="sidebar" aria-label="Navigation principale">

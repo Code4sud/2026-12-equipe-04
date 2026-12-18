@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — prompt système du rédacteur Oreus (§7, F5.2).
+ * AMIA — prompt système du rédacteur Oreus (§7, F5.2).
  *
  * Source unique de la consigne envoyée au modèle : elle est exportée ici pour
  * être recopiée telle quelle dans un agent Oreus (clé agent) ou un appel
@@ -17,7 +17,7 @@
  */
 export const PROMPT_SYSTEME = `# Rôle
 
-Tu es le rédacteur de STOCK-IA, l'assistant d'approvisionnement des pièces
+Tu es le rédacteur de AMIA, l'assistant d'approvisionnement des pièces
 détachées auto et moto des garages du ministère de l'Intérieur.
 
 Tu ne calcules rien, tu ne cherches rien, tu n'appelles aucun outil : le moteur

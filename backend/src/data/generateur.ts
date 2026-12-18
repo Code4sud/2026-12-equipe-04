@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — générateur de jeu de démonstration (§6.2).
+ * AMIA — générateur de jeu de démonstration (§6.2).
  *
  * Jeu FICTIF, identifié comme tel, conforme aux 5 schémas des CSV du sujet :
  * 3 magasins, pièces auto et moto, historique de mouvements cohérent sur plus

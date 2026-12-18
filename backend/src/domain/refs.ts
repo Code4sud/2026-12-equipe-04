@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — résolution du référentiel : normalisation des libellés et graphe
+ * AMIA — résolution du référentiel : normalisation des libellés et graphe
  * d'équivalences (F1, §4.1). Fonctions pures sur le JeuDonnees.
  */
 
@@ -170,7 +170,7 @@ export function rechercherPieces(jeu: JeuDonnees, requete: string): OccurrenceRe
 
   const scores: Array<OccurrenceRecherche> = [];
   for (const p of jeu.pieces) {
-    const np = normaliserLibelle(`${p.idPiece} ${p.designation} ${p.famille ?? ''}`);
+    const np = normaliserLibelle(`${p.idPiece} ${p.designation} ${p.famille ?? ''} ${p.categorie}`);
     const jetonsPiece = new Set(np.split(' ').map(singulariser));
     let trouves = 0;
     for (const m of mots) {

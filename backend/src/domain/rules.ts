@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — formules normatives (§5 et Annexe B).
+ * AMIA — formules normatives (§5 et Annexe B).
  *
  * Règle stricte : chaque grandeur est calculée ICI, une seule fois, en fonctions
  * pures testées (test/rules.test.ts), et utilisée partout (cascade, alertes,

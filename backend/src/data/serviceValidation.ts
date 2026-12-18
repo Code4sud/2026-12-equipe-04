@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — service de validation et de réparation du dépôt CSV, exposé par
+ * AMIA — service de validation et de réparation du dépôt CSV, exposé par
  * l'API (GET/POST /api/donnees/...).
  *
  * Tout passe par la même validation que la ligne de commande : ce que montre

@@ -2,7 +2,7 @@
   "name": "stock-ia-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "STOCK-IA — moteur décisionnel d'approvisionnement mutualisé (API REST)",
+  "description": "AMIA — moteur décisionnel d'approvisionnement mutualisé (API REST)",
   "type": "module",
   "engines": {
     "node": ">=20"

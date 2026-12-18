@@ -1,5 +1,5 @@
 /**
- * STOCK-IA — réparations d'un dépôt CSV (§8).
+ * AMIA — réparations d'un dépôt CSV (§8).
  *
  * Une ligne rejetée par la validation part en quarantaine. Ce module permet
  * de la CORRIGER sans jamais toucher aux fichiers d'origine : les corrections
