@@ -303,18 +303,32 @@ export function construireJeu(lignes: Partial<Record<NomFichier, LigneCsv[]>>): 
   }
 
   // ── Références orphelines (présentes dans un fichier, absentes des autres) ─
+  // Le repère est le fichier des STOCKS (R9) : toute référence citée par un
+  // flux sans ligne de stock est orpheline. On ne peut PAS tester piecesMap :
+  // il est alimenté par declarerPiece pendant la lecture des mouvements et du
+  // catalogue, donc la condition était toujours fausse et le rapport sortait
+  // vide (aucune anomalie remontée sur le jeu réel).
   const idStocks = new Set([...stocks.values()].map((s) => s.idPiece));
-  const idMvts = new Set(mouvements.map((m) => m.idPiece));
-  const idCat = new Set(catalogue.map((c) => c.idPiece));
-  for (const id of idMvts) {
-    if (!idStocks.has(id) && !piecesMap.has(id)) {
-      tr('mouvements_stocks.csv', null, 'REF_ORPHELINE', 'id_piece', id, 'SIGNALEMENT', 'Référence citée dans les mouvements, absente des stocks : traitée en historique seul.');
+  // Première ligne source de chaque référence citée, pour une trace exploitable.
+  const premiereLigneMvt = new Map<string, number>();
+  for (const l of lignes['mouvements_stocks.csv'] ?? []) {
+    const id = l.valeurs['idpiece'];
+    if (id && !premiereLigneMvt.has(id)) premiereLigneMvt.set(id, l.numero);
+  }
+  const premiereLigneCat = new Map<string, number>();
+  for (const l of lignes['catalogue_fournisseurs.csv'] ?? []) {
+    const id = l.valeurs['idpiece'];
+    if (id && !premiereLigneCat.has(id)) premiereLigneCat.set(id, l.numero);
+  }
+  for (const [id, ligne] of premiereLigneMvt) {
+    if (!idStocks.has(id)) {
+      tr('mouvements_stocks.csv', ligne, 'REF_ORPHELINE', 'id_piece', id, 'SIGNALEMENT', 'Référence citée dans les mouvements, absente des stocks : traitée en historique seul.');
     }
   }
-  for (const id of idCat) {
-    if (!piecesMap.has(id)) {
+  for (const [id, ligne] of premiereLigneCat) {
+    if (!idStocks.has(id)) {
       declarerPiece(id, id, 'AUTO');
-      tr('catalogue_fournisseurs.csv', null, 'REF_ORPHELINE', 'id_piece', id, 'SIGNALEMENT', 'Référence citée par un fournisseur, absente des stocks : exclue de la cascade avec mention.');
+      tr('catalogue_fournisseurs.csv', ligne, 'REF_ORPHELINE', 'id_piece', id, 'SIGNALEMENT', 'Référence citée par un fournisseur, absente des stocks : exclue de la cascade avec mention.');
     }
   }
 
@@ -336,6 +350,22 @@ export function construireJeu(lignes: Partial<Record<NomFichier, LigneCsv[]>>): 
         justification: `Normalisation typographique (casse, accents, abréviations) et rapprochement sur le référentiel d'équivalences : ${distinctes.length} libellés regroupés.`,
       });
       tr('stocks_magasins.csv', null, 'LIBELLE_HETEROGENE', 'designation', distinctes.join(' | '), 'NORMALISATION', `Libellés hétérogènes regroupés sous « ${normalise} » (variantes conservées et consultables).`);
+    }
+  }
+
+  // ── R10 : désignation portée par deux références distinctes ──
+  // Avertissement (pas une fusion) : les identifiants restent distincts, on
+  // rend juste le regroupement visible dans le rapport.
+  const parDesignation = new Map<string, Set<string>>();
+  for (const p of piecesMap.values()) {
+    const cle = p.designationNormalisee;
+    const ens = parDesignation.get(cle) ?? new Set<string>();
+    ens.add(p.idPiece);
+    parDesignation.set(cle, ens);
+  }
+  for (const [normalise, ids] of parDesignation) {
+    if (ids.size > 1) {
+      tr('stocks_magasins.csv', null, 'LIBELLE_HETEROGENE', 'designation', normalise, 'REGROUPEMENT', `Désignation portée par ${ids.size} références distinctes (${[...ids].join(', ')}) : regroupées sous un libellé normalisé, identifiants conservés (R10).`);
     }
   }
 
