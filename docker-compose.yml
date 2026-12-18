@@ -48,6 +48,9 @@ services:
     volumes:
       # Les CSV du sujet ne sont JAMAIS commités : les monter ici à la volée.
       - ./backend/data:/app/data:ro
+      # Journal de corrections et lot corrigé : hors du CSV_DIR (monté en
+      # lecture seule), et dans un volume pour survivre aux recréations.
+      - corrections:/app/corrections
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -81,6 +84,7 @@ services:
 
 volumes:
   dbdata:
+  corrections:
 
 networks:
   stockia:

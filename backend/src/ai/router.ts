@@ -23,7 +23,8 @@ import {
   valeurImmobilisee,
   arrondi2,
 } from '../domain/rules.js';
-import { rechercherPieces, resoudreEquivalences } from '../domain/refs.js';
+import { rechercherPieces, resoudreEquivalences, tokensSignificatifs, normaliserLibelle } from '../domain/refs.js';
+import { indexerJeu } from '../domain/index.js';
 import { BlocCalcule, ClientOreus, ReponseAssistant, formatGrandeur } from './oreus.js';
 
 export interface QuestionAssistant {
@@ -48,47 +49,82 @@ const sansAccents = (s: string): string =>
  * Identification de l'intention et des paramètres (magasin, pièce, période).
  * Déterministe et lisible : mots-clés explicites, aucune dépendance au LLM.
  */
-export function identifierIntention(question: QuestionAssistant): {
+export interface ParametresQuestion {
+  /** Catégorie demandée dans la question (« pièces moto », « filtres auto »). */
+  categorie: 'AUTO' | 'MOTO' | null;
+  /** Nombre demandé (« les 10 pièces »), sinon null. */
+  limite: number | null;
+}
+
+export interface IntentionDetectee extends ParametresQuestion {
   intention: Intention;
   idMagasin: string | null;
-} {
+}
+
+export function identifierIntention(question: QuestionAssistant): IntentionDetectee {
   const q = sansAccents(question.texte);
   const magasinTrouve = question.idMagasin ?? extraireMagasin(q);
   const guard = (mots: string[]) => mots.some((m) => q.includes(m));
+  const categorie = extraireCategorie(q);
+  const limite = extraireLimite(q);
 
   // Ancre métier obligatoire : sans elle, c'est hors périmètre, même si un mot
   // ambigu (« prix ») pourrait faire croire à une comparaison fournisseurs.
   if (!estDansLePerimetre(q, question.texte)) {
-    return { intention: 'hors_perimetre', idMagasin: magasinTrouve };
+    return { intention: 'hors_perimetre', idMagasin: magasinTrouve, categorie, limite };
   }
 
   if (guard(['dort', 'dormant', 'immobilise', 'argent', 'inactif', 'surstock'])) {
-    return { intention: 'dormants', idMagasin: magasinTrouve };
+    return { intention: 'dormants', idMagasin: magasinTrouve, categorie, limite };
+  }
+  // « Quel fournisseur propose le meilleur prix sur les filtres auto en risque
+  // de rupture ? » (F5 du cahier des charges) porte sur les FOURNISSEURS : le
+  // mot « rupture » ne doit pas la tirer vers la liste d'alertes.
+  if (guard(['meilleur fournisseur', 'fournisseur', 'prix', 'cher', 'moins cher', 'offre'])) {
+    return { intention: 'meilleur_fournisseur', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['rupture', 'alerte', 'risque', 'couverture'])) {
-    return { intention: 'alertes', idMagasin: magasinTrouve };
+    return { intention: 'alertes', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['transfert', 'mutualis', 'eviter une commande', 'cession'])) {
-    return { intention: 'transferts', idMagasin: magasinTrouve };
-  }
-  if (guard(['meilleur fournisseur', 'fournisseur', 'prix', 'cher', 'moins cher', 'offre'])) {
-    return { intention: 'meilleur_fournisseur', idMagasin: magasinTrouve };
+    return { intention: 'transferts', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['prevision', 'prevoir', 'consommation', 'combien de temps', 'mois'])) {
-    return { intention: 'previsions', idMagasin: magasinTrouve };
+    return { intention: 'previsions', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['cascade', 'commander ou transfert', 'approvisionner', 'besoin de'])) {
-    return { intention: 'cascade', idMagasin: magasinTrouve };
+    return { intention: 'cascade', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['trouve', 'recherche', 'piece', 'reference', 'equivalent', 'compatible'])) {
-    return { intention: 'recherche', idMagasin: magasinTrouve };
+    return { intention: 'recherche', idMagasin: magasinTrouve, categorie, limite };
   }
-  return { intention: 'hors_perimetre', idMagasin: magasinTrouve };
+  return { intention: 'hors_perimetre', idMagasin: magasinTrouve, categorie, limite };
 }
 
 function extraireMagasin(q: string): string | null {
   const m = q.match(/mag[_\s-]?0*(\d+)/);
   return m ? `MAG_${String(m[1]).padStart(2, '0')}` : null;
+}
+
+/** Catégorie explicitement demandée dans la question (« moto », « auto »). */
+export function extraireCategorie(q: string): 'AUTO' | 'MOTO' | null {
+  // Normalisation autonome : ces extracteurs sont exportés et testés seuls,
+  // sur du texte brut (accents compris) — pas seulement sur le texte déjà
+  // passé par sansAccents().
+  const t = sansAccents(q);
+  if (/\bmoto(s)?\b|\bmotocycl/.test(t)) return 'MOTO';
+  if (/\bauto(s)?\b|\bautomobile/.test(t) || /\bvoiture/.test(t)) return 'AUTO';
+  return null;
+}
+
+/** Nombre demandé : « les 10 pièces… », « top 5 », sinon null. */
+export function extraireLimite(q: string): number | null {
+  const t = sansAccents(q);
+  const m =
+    t.match(/\b(\d{1,3})\s+(?:pieces?|references?|articles?)\b/) ?? t.match(/\btop\s*(\d{1,3})\b/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 50) : null;
 }
 
 /**
@@ -131,12 +167,14 @@ export async function traiterQuestion(
   clientOreus: ClientOreus,
   question: QuestionAssistant
 ): Promise<ReponseAssistant> {
-  const { intention, idMagasin } = identifierIntention(question);
+  const { intention, idMagasin, categorie, limite } = identifierIntention(question);
+  const idx = indexerJeu(jeu);
 
   if (intention === 'hors_perimetre' || jeu.pieces.length === 0) {
     return {
       reponse:
         "Cette donnée n'est pas dans les fichiers fournis. Je ne peux pas estimer : reformulez avec une demande portant sur les stocks, mouvements, équivalences, fournisseurs ou magasins du référentiel.",
+      titre: 'Question hors périmètre',
       chiffres: [],
       calcul: [],
       sources: [],
@@ -149,10 +187,64 @@ export async function traiterQuestion(
     };
   }
 
+  // Filtres lus dans la question (« pièces moto », « les 10 », « filtres auto »).
+  // Sans eux, « Quelles 10 pièces moto… » rendait des pièces AUTO sans limite
+  // et « meilleur prix sur les filtres auto » classait toutes les alertes.
+  // Les mots de catégorie (moto/auto) sont retirés des jetons texte : la
+  // catégorie est déjà filtrée sur le champ `categorie`.
+  const MOTS_CATEGORIE = new Set(['moto', 'motos', 'auto', 'autos', 'automobile', 'voiture']);
+  const motsQuestion = tokensSignificatifs(question.texte).filter((m) => !MOTS_CATEGORIE.has(m));
+
+  /** Jetons d'une désignation, avec normalisation des abréviations (AV → avant). */
+  const jetonsDe = (idPiece: string, designation: string): { jetons: Set<string>; texte: string } => {
+    const texte = normaliserLibelle(`${idPiece} ${designation}`);
+    return { jetons: new Set(texte.split(' ')), texte };
+  };
+  const nombreTrouves = (mots: string[], idPiece: string, designation: string): number => {
+    const { jetons, texte } = jetonsDe(idPiece, designation);
+    return mots.filter((m) => jetons.has(m) || (m.length >= 4 && texte.includes(m))).length;
+  };
+
+  /**
+   * Filtre texte d'une liste selon la question.
+   * - palier strict : TOUS les mots de la question doivent figurer dans la
+   *   désignation (« plaquettes de frein avant » ne doit pas remonter des
+   *   plaquettes ARRIÈRE : sans ça, 60 % de mots communs suffisaient et
+   *   « plaquette + frein » validait « frein arrière ») ;
+   * - palier souple (60 %) seulement si le strict est vide ;
+   * - liste complète (filtrée par catégorie) si rien ne correspond, plutôt
+   *   qu'une réponse vide.
+   */
+  const filtrer = <T extends { categorie: string }>(elements: T[]): T[] => {
+    let out = elements;
+    if (categorie) out = out.filter((e) => e.categorie === categorie);
+    if (motsQuestion.length > 0) {
+      const renseigner = (e: T) => {
+        const avecPiece = e as T & { idPiece?: string; designation?: string };
+        const designation = avecPiece.designation ?? idx.piece(avecPiece.idPiece ?? '')?.designation ?? '';
+        return { idPiece: avecPiece.idPiece ?? '', designation };
+      };
+      const strict = out.filter((e) => {
+        const { idPiece, designation } = renseigner(e);
+        return nombreTrouves(motsQuestion, idPiece, designation) === motsQuestion.length;
+      });
+      if (strict.length > 0) out = strict;
+      else {
+        const souple = out.filter((e) => {
+          const { idPiece, designation } = renseigner(e);
+          const seuil = Math.max(1, Math.ceil(motsQuestion.length * 0.6));
+          return nombreTrouves(motsQuestion, idPiece, designation) >= seuil;
+        });
+        if (souple.length > 0) out = souple;
+      }
+    }
+    return limite ? out.slice(0, limite) : out;
+  };
+
   const bloc = ((): BlocCalcule => {
     switch (intention) {
       case 'dormants': {
-        const dormants = calculerDormants(jeu, 12, idMagasin);
+        const dormants = filtrer(calculerDormants(jeu, 12, idMagasin));
         const valeurTotale = arrondi2(dormants.reduce((a, d) => a + d.valeurImmobilisee, 0));
         return {
           titre: `Stocks dormants${idMagasin ? ` (${idMagasin})` : ' (tous magasins)'} depuis plus de 12 mois`,
@@ -173,7 +265,7 @@ export async function traiterQuestion(
         };
       }
       case 'alertes': {
-        const alertes = calculerAlertes(jeu).filter((a) => !idMagasin || a.idMagasin === idMagasin);
+        const alertes = filtrer(calculerAlertes(jeu).filter((a) => !idMagasin || a.idMagasin === idMagasin));
         return {
           titre: 'Alertes de rupture classées par criticité',
           chiffres: [
@@ -192,12 +284,15 @@ export async function traiterQuestion(
         };
       }
       case 'transferts': {
-        const alertes = calculerAlertes(jeu).filter((a) => (!idMagasin || a.idMagasin === idMagasin) && a.alternatives.length > 0);
+        const alertes = filtrer(
+          calculerAlertes(jeu).filter((a) => (!idMagasin || a.idMagasin === idMagasin) && a.alternatives.length > 0)
+        );
+        const affichees = limite ? alertes.slice(0, limite) : alertes.slice(0, 10);
         return {
           titre: 'Pièces pour lesquelles un transfert interne évite une commande',
           chiffres: [
             { libelle: 'Références concernées', valeur: String(alertes.length) },
-            ...alertes.slice(0, 10).map((a) => ({
+            ...affichees.map((a) => ({
               libelle: `${a.idMagasin} · ${a.idPiece}`,
               valeur: `alternatives : ${a.alternatives.join(' ; ')}`,
             })),
@@ -208,12 +303,40 @@ export async function traiterQuestion(
         };
       }
       case 'meilleur_fournisseur': {
-        const alertes = calculerAlertes(jeu).filter((a) => !idMagasin || a.idMagasin === idMagasin);
-        const ids = [...new Set(alertes.map((a) => a.idPiece))].slice(0, 5);
-        const offres = ids.flatMap((id) =>
-          evaluerOffresFournisseurs(jeu, [{ idPiece: id }].concat(resoudreEquivalences(jeu, id)), Math.max(1, alertes[0]?.ecartAuSeuil ? Math.abs(alertes[0].ecartAuSeuil) : 1))
+        // On part des alertes (références en risque de rupture), filtrées par
+        // la catégorie et les mots de la question (« filtres auto »).
+        const alertes = filtrer(
+          calculerAlertes(jeu).filter((a) => !idMagasin || a.idMagasin === idMagasin)
         );
-        const tri = [...offres].sort((a, b) => b.note - a.note).slice(0, 5);
+        let ids = [...new Set(alertes.map((a) => a.idPiece))].slice(0, 5);
+        // Repli : si aucune alerte ne correspond (ex. « filtres auto » sans
+        // alerte sur cette famille), on interroge le référentiel par mots-clés.
+        if (ids.length === 0) {
+          ids = [
+            ...new Set(
+              rechercherPieces(jeu, question.texte)
+                .filter((o) => !categorie || o.categorie === categorie)
+                .slice(0, 5)
+                .map((o) => o.idPiece)
+            ),
+          ];
+        }
+        const qte = Math.max(1, alertes[0]?.ecartAuSeuil ? Math.abs(alertes[0].ecartAuSeuil) : 1);
+        // Candidats dédoublonnés : resoudreEquivalences inclut déjà la pièce
+        // demandée, la concaténer en plus produisait l'offre en double.
+        const candidats = new Map<string, { idPiece: string }>();
+        for (const id of ids) {
+          for (const ref of resoudreEquivalences(jeu, id)) candidats.set(ref.idPiece, { idPiece: ref.idPiece });
+        }
+        const offres = evaluerOffresFournisseurs(jeu, [...candidats.values()], qte);
+        // Une seule ligne par (fournisseur, pièce) : le classement doit être
+        // lisible et reproductible devant le jury (scénario 2).
+        const parOffre = new Map<string, (typeof offres)[number]>();
+        for (const o of offres) {
+          const cle = `${o.idFournisseur}::${o.idPiece}`;
+          if (!parOffre.has(cle)) parOffre.set(cle, o);
+        }
+        const tri = [...parOffre.values()].sort((a, b) => b.note - a.note).slice(0, 5);
         return {
           titre: 'Meilleures offres fournisseurs sur les références en risque de rupture',
           chiffres: tri.map((o) => ({
@@ -226,7 +349,7 @@ export async function traiterQuestion(
         };
       }
       case 'previsions': {
-        const previsions = calculerPrevisions(jeu, idMagasin).slice(0, 5);
+        const previsions = filtrer(calculerPrevisions(jeu, idMagasin)).slice(0, 5);
         return {
           titre: 'Prévisions de consommation à 1, 3 et 6 mois (indice de fiabilité affiché)',
           chiffres: previsions.flatMap((p) =>
@@ -242,7 +365,10 @@ export async function traiterQuestion(
       }
       case 'cascade': {
         const magasin = idMagasin ?? 'MAG_01';
-        const piece = rechercherPieces(jeu, question.texte)[0]?.idPiece ?? jeu.pieces[0]!.idPiece;
+        const trouvee = rechercherPieces(jeu, question.texte).filter(
+          (o) => !categorie || o.categorie === categorie
+        )[0];
+        const piece = trouvee?.idPiece ?? jeu.pieces[0]!.idPiece;
         const resultat = executerCascade(jeu, { idMagasin: magasin, reference: piece, quantite: 1 });
         return {
           titre: `Cascade d'approvisionnement ${magasin} · ${piece}`,
@@ -256,7 +382,9 @@ export async function traiterQuestion(
         };
       }
       case 'recherche': {
-        const occ = rechercherPieces(jeu, question.texte).slice(0, 5);
+        // Même filtre strict que les autres intentions : « plaquettes de frein
+        // avant » ne doit pas remonter des plaquettes ARRIÈRE.
+        const occ = filtrer(rechercherPieces(jeu, question.texte)).slice(0, limite ?? 5);
         return {
           titre: 'Recherche de pièces et équivalences',
           chiffres: occ.map((o) => ({
@@ -279,12 +407,14 @@ export async function traiterQuestion(
   const reformulation = await clientOreus.reformuler(question.texte, bloc);
   return {
     reponse: reformulation.texte,
+    titre: bloc.titre,
     chiffres: bloc.chiffres,
     calcul: bloc.calcul,
     sources: bloc.sources,
     dateDonnees: bloc.dateDonnees,
     iaUtilisee: reformulation.viaLLM,
     iaCible: clientOreus.cible(),
+    iaRaisonRepli: reformulation.raisonRepli ?? null,
   };
 }
 

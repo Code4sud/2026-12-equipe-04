@@ -28,6 +28,8 @@ export interface Config {
   port: number;
   databaseUrl: string | null;
   csvDir: string;
+  /** Dossier inscriptible où vivent le journal de corrections et le lot corrigé. */
+  correctionsDir: string;
   corsOrigin: string;
   dataSource: SourceDonnees;
   fallbackDateDonnees: string;
@@ -44,6 +46,9 @@ export const config: Config = {
   port: Number(process.env['PORT'] ?? 3000),
   databaseUrl: process.env['DATABASE_URL'] ?? null,
   csvDir: process.env['CSV_DIR'] ?? './data',
+  // Chemin ÉCRIVABLE : en Docker, CSV_DIR (/app/data) est monté en lecture
+  // seule, le journal de corrections ne peut donc pas vivre dedans.
+  correctionsDir: process.env['CORRECTIONS_DIR'] ?? './corrections',
   corsOrigin: process.env['CORS_ORIGIN'] ?? 'http://localhost:5173',
   dataSource: (process.env['DATA_SOURCE'] as SourceDonnees) ?? 'auto',
   fallbackDateDonnees: process.env['FALLBACK_DATE_DONNEES'] ?? new Date().toISOString().slice(0, 10),

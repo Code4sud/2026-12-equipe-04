@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate": "tsx scripts/migrate.ts",
+    "db:check": "tsx scripts/validate-csv.ts",
     "db:import": "tsx scripts/import-csv.ts",
     "db:samples": "tsx scripts/generate-samples.ts"
   },

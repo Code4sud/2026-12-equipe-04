@@ -21,12 +21,28 @@ import {
 import { rechercherPieces, resoudreEquivalences } from './domain/refs.js';
 import { creerClientOreus } from './ai/oreus.js';
 import { traiterQuestion } from './ai/router.js';
+import { lireDossierCsv } from './data/csv.js';
+import { construireJeu } from './data/qualite.js';
+import {
+  dossierAImporter,
+  enregistrerCorrection,
+  etatValidation,
+  renduTexte,
+  retirerCorrection,
+} from './data/serviceValidation.js';
+import { importerJeuEnBase } from './db/importCsv.js';
 
 export interface ContexteApp {
   jeu: JeuDonnees;
   rapport: RapportQualite;
   source: 'csv' | 'postgres' | 'vide';
   registre?: RegistreValidations;
+  /** Dossier des CSV sources ; défaut : config.csvDir. */
+  csvDir?: string;
+  /** Dossier inscriptible du journal de corrections ; défaut : config.correctionsDir. */
+  correctionsDir?: string;
+  /** Recharge le jeu en mémoire après une réinjection (fourni par index.ts). */
+  recharger?: () => Promise<void>;
 }
 
 const schemaCascade = z.object({
@@ -235,6 +251,93 @@ export function creerApp(contexte: ContexteApp): express.Express {
         idMagasin: parse.data.magasin,
       });
       res.json(reponse);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── Validation du dépôt CSV, corrections et réinjection ─────
+  const dossierCsvApi = contexte.csvDir ?? config.csvDir;
+  const dossierCorrectionsApi = contexte.correctionsDir ?? config.correctionsDir;
+
+  const schemaCorrection = z.object({
+    fichier: z.string().min(1),
+    ligne: z.number().int().positive(),
+    champ: z.string().min(1),
+    nouvelleValeur: z.string().nullable(),
+    motif: z.string().min(1).max(500),
+    auteur: z.string().min(1).max(120),
+    regle: z.string().max(20).optional(),
+    action: z.enum(['modifier', 'supprimer']).optional(),
+  });
+
+  // GET /api/donnees/validation — rapport complet + lignes invalides + corrections
+  app.get('/api/donnees/validation', (_req: Request, res: Response) => {
+    res.json(etatValidation(dossierCsvApi, dossierCorrectionsApi));
+  });
+
+  // GET /api/donnees/validation/texte — le même rapport, en texte lisible
+  app.get('/api/donnees/validation/texte', (_req: Request, res: Response) => {
+    res.type('text/plain').send(renduTexte(etatValidation(dossierCsvApi, dossierCorrectionsApi)));
+  });
+
+  // POST /api/donnees/corrections — consigne une correction (journal)
+  app.post('/api/donnees/corrections', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaCorrection.safeParse(req.body);
+      if (!parse.success) {
+        throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      }
+      const correction = enregistrerCorrection(dossierCsvApi, dossierCorrectionsApi, parse.data);
+      const etat = etatValidation(dossierCsvApi, dossierCorrectionsApi);
+      res.status(201).json({ correction, etat });
+    } catch (e) {
+      if (e instanceof Error && !(e instanceof ErreurApi)) {
+        next(new ErreurApi(422, e.message));
+        return;
+      }
+      next(e);
+    }
+  });
+
+  // DELETE /api/donnees/corrections/:id — retire une correction du journal
+  app.delete('/api/donnees/corrections/:id', (req: Request, res: Response) => {
+    const id = req.params['id'] ?? '';
+    const retiree = retirerCorrection(dossierCorrectionsApi, id);
+    if (!retiree) throw new ErreurApi(404, `Correction inconnue : ${id}.`);
+    res.json({ retiree: true, etat: etatValidation(dossierCsvApi, dossierCorrectionsApi) });
+  });
+
+  // POST /api/donnees/reinjecter — revalide le lot corrigé et l'importe
+  app.post('/api/donnees/reinjecter', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const etat = etatValidation(dossierCsvApi, dossierCorrectionsApi);
+      if (etat.bloquants.length > 0) {
+        throw new ErreurApi(
+          422,
+          `Réinjection refusée : ${etat.bloquants.length} constat(s) bloquant(s) subsistent.`
+        );
+      }
+      if (!config.databaseUrl) {
+        throw new ErreurApi(503, 'DATABASE_URL absente : réinjection impossible sans base.');
+      }
+      const dossier = dossierAImporter(dossierCsvApi, dossierCorrectionsApi);
+      const { jeu, rapport } = construireJeu(lireDossierCsv(dossier));
+      if (!jeu.dateDonnees) jeu.dateDonnees = config.fallbackDateDonnees;
+      const resume = await importerJeuEnBase(
+        jeu,
+        rapport,
+        config.databaseUrl,
+        etat.lotApplique ? 'csv-corrige' : 'csv-import'
+      );
+      await contexte.recharger?.();
+      res.json({
+        rejete: false,
+        dossierImporte: dossier,
+        corrige: etat.lotApplique,
+        resume,
+        etat: etatValidation(dossierCsvApi, dossierCorrectionsApi),
+      });
     } catch (e) {
       next(e);
     }

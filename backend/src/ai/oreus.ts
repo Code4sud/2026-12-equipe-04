@@ -33,6 +33,8 @@ export interface BlocCalcule {
 
 export interface ReponseAssistant {
   reponse: string;
+  /** Titre du bloc calculé, tel qu'affiché par le front au-dessus des chiffres. */
+  titre: string;
   chiffres: Array<{ libelle: string; valeur: string }>;
   calcul: string[];
   sources: Array<{ fichier: string; lignes: number[] }>;
@@ -42,12 +44,19 @@ export interface ReponseAssistant {
   iaUtilisee: boolean;
   /** Cible d'écriture effectivement utilisée, pour la transparence (règle 4). */
   iaCible?: string;
+  /**
+   * Pourquoi le LLM n'a pas rédigé (budget épuisé, clé refusée, délai dépassé,
+   * sortie non conforme…). Null quand le LLM a bien rédigé la réponse.
+   * Exigence de transparence : l'utilisateur voit que la phrase vient du repli.
+   */
+  iaRaisonRepli?: string | null;
 }
 
 /** Résultat d'une reformulation : le texte et sa provenance réelle. */
 export interface ResultatReformulation {
   texte: string;
   viaLLM: boolean;
+  raisonRepli?: string | null;
 }
 
 export interface ClientOreus {
@@ -213,19 +222,25 @@ interface RequeteChat {
 
 interface ReponseChat {
   choices?: Array<{ message?: { content?: string } }>;
+  error?: { message?: string; type?: string; code?: string };
 }
 
+/** Issue d'un appel chat completions : texte du modèle, ou motif de repli. */
+export type IssueChat =
+  | { ok: true; texte: string }
+  | { ok: false; raison: string };
+
 /**
- * Appel du chat completions Oreus. Échec → null (le repli local est fait en
- * amont). Les codes documentés (401/403 clé, 409 extra AI tokens, 429 budget,
- * 502 fournisseur) ne produisent jamais de chiffre inventé.
+ * Appel du chat completions Oreus. Tout échec est rendu avec son MOTIF
+ * (budget épuisé, clé refusée, délai dépassé…), que l'appelant expose pour la
+ * transparence (règle 4). Aucun chiffre n'est jamais inventé dans le repli.
  */
 export async function appelerChatCompletions(
   config: ConfigOreus,
   question: string,
   bloc: BlocCalcule
-): Promise<string | null> {
-  if (!config.cleApi || !config.modele) return null;
+): Promise<IssueChat> {
+  if (!config.cleApi || !config.modele) return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
   const corps: RequeteChat = {
     model: config.modele,
     messages: construireMessages(question, bloc),
@@ -245,10 +260,29 @@ export async function appelerChatCompletions(
     body: JSON.stringify(corps),
     signal: AbortSignal.timeout(20_000),
   });
-  if (!reponse.ok) return null;
+  if (!reponse.ok) {
+    // 422 budget_exceeded, 401/403 clé, 409 extra AI tokens, 429/502…
+    let motif = `HTTP ${reponse.status}`;
+    try {
+      const corpsErreur = (await reponse.json()) as ReponseChat;
+      const type = corpsErreur.error?.type ?? '';
+      const message = corpsErreur.error?.message ?? '';
+      if (type === 'budget_exceeded' || message.includes('Budget has been exceeded')) {
+        motif = `budget Oreus épuisé (HTTP ${reponse.status}) : ${message || 'Max budget atteint'}`.trim();
+      } else if (message || type) {
+        motif = `${type || 'erreur'} (HTTP ${reponse.status})${message ? ` : ${message}` : ''}`.slice(0, 240);
+      }
+    } catch {
+      /* réponse non JSON : on garde HTTP <code> */
+    }
+    return { ok: false, raison: motif };
+  }
   const donnees = (await reponse.json()) as ReponseChat;
   const texte = donnees.choices?.[0]?.message?.content;
-  return typeof texte === 'string' && texte.trim().length > 0 ? texte.trim() : null;
+  if (typeof texte !== 'string' || texte.trim().length === 0) {
+    return { ok: false, raison: 'Réponse Oreus vide (aucun contenu dans choices[0].message.content).' };
+  }
+  return { ok: true, texte: texte.trim() };
 }
 
 export function creerClientOreus(env: NodeJS.ProcessEnv = process.env): ClientOreus {
@@ -261,18 +295,37 @@ export function creerClientOreus(env: NodeJS.ProcessEnv = process.env): ClientOr
         ? `Oreus Inference API (${config.base}, modèle ${config.modele})`
         : 'Réformulateur local (Oreus non configuré)',
     async reformuler(question: string, bloc: BlocCalcule): Promise<ResultatReformulation> {
-      if (!configure) return { texte: reformulationLocale(bloc), viaLLM: false };
+      if (!configure) {
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: 'Oreus non configuré (OREUS_API_KEY ou OREUS_MODEL absent) : rédaction locale.',
+        };
+      }
       try {
-        const texte = await appelerChatCompletions(config, question, bloc);
-        if (texte === null) return { texte: reformulationLocale(bloc), viaLLM: false };
+        const issue = await appelerChatCompletions(config, question, bloc);
+        if (!issue.ok) {
+          return { texte: reformulationLocale(bloc), viaLLM: false, raisonRepli: issue.raison };
+        }
         // Contrôle anti-hallucination : le rédacteur ne peut sortir que les
         // chiffres déjà calculés, sinon repli déterministe.
-        const { conforme } = sortieConforme(texte, bloc);
-        return conforme ? { texte, viaLLM: true } : { texte: reformulationLocale(bloc), viaLLM: false };
-      } catch {
+        const { conforme, manquants } = sortieConforme(issue.texte, bloc);
+        if (!conforme) {
+          return {
+            texte: reformulationLocale(bloc),
+            viaLLM: false,
+            raisonRepli: `Sortie Oreus non conforme (chiffres hors bloc calculé : ${manquants.join(', ')}) : reformulation locale retenue.`,
+          };
+        }
+        return { texte: issue.texte, viaLLM: true, raisonRepli: null };
+      } catch (e) {
         // Réseau, timeout, JSON invalide : la démonstration ne dépend jamais
         // d'un souci d'infrastructure, la chaîne reste exécutable.
-        return { texte: reformulationLocale(bloc), viaLLM: false };
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: `Appel Oreus en échec (${(e as Error).message}) : rédaction locale.`,
+        };
       }
     },
   };

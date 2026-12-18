@@ -201,6 +201,12 @@ export function construireJeu(lignes: Partial<Record<NomFichier, LigneCsv[]>>): 
         quarantaine++;
         continue;
       }
+      // R8 : un mouvement ne peut être postérieur au cliché de stock.
+      if (dateExtraction && dateMvt > dateExtraction) {
+        tr(fichier, l.numero, 'INCOHERENCE', 'date_mvt', dateMvt, 'REJET_QUARANTAINE', `Mouvement daté après l'extraction des stocks (${dateExtraction}) : quarantaine, jamais réaffecté à une autre date.`);
+        quarantaine++;
+        continue;
+      }
       mouvements.push({ idMouvement, idMagasin, idPiece, typeMvt: typeMvt as JeuDonnees['mouvements'][number]['typeMvt'], quantite, dateMvt });
       declarerPiece(idPiece, l.valeurs['designation'] ?? idPiece, (l.valeurs['categorie']?.toUpperCase() as 'AUTO' | 'MOTO') ?? 'AUTO');
       if (!derniereDateMouvement || dateMvt > derniereDateMouvement) derniereDateMouvement = dateMvt;

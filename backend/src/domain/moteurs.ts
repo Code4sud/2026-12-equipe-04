@@ -47,6 +47,7 @@ import {
   valeurImmobilisee,
 } from './rules.js';
 import { resoudreEquivalences } from './refs.js';
+import { indexerJeu } from './index.js';
 
 // ─────────────────────────────────────────────────────────────
 // Utilitaires de sources (traçabilité §5.2)
@@ -54,19 +55,22 @@ import { resoudreEquivalences } from './refs.js';
 
 const source = (fichier: string, lignes: number[]): Source => ({ fichier, lignes });
 
-/** Recherche des numéros de ligne correspondant à une paire (magasin, pièce) dans les sources CSV. */
+/**
+ * Numéros de ligne (1-based) de la ligne de stock dans stocks_magasins.csv.
+ * Accès indexé O(1) : sur les CSV réels (10 000+ stocks), un filtre linéaire
+ * par pièce dans chaque boucle bloquait l'event loop plusieurs minutes.
+ */
 function lignesPour(jeu: JeuDonnees, idMagasin: string | null, idPiece: string): number[] {
-  // Les lignes exactes dépendent de la source CSV ; on cite les lignes métier
-  // via les index du jeu — le rapport qualité conserve les numéros réels.
-  return jeu.stocks
-    .filter((s) => s.idPiece === idPiece && (idMagasin === null || s.idMagasin === idMagasin))
-    .map((_s, idx) => idx + 1);
+  if (idMagasin === null) return [];
+  const ligne = indexerJeu(jeu).ligneStock(idMagasin, idPiece);
+  return ligne === null ? [] : [ligne];
 }
 
 function baseSources(jeu: JeuDonnees, idMagasin: string | null, idPiece: string): Source[] {
+  const idx = indexerJeu(jeu);
   return [
     source('stocks_magasins.csv', lignesPour(jeu, idMagasin, idPiece)),
-    source('referentiel_equivalences.csv', jeu.equivalences.filter((e) => e.idPiece === idPiece).map((_e, i) => i + 1)),
+    source('referentiel_equivalences.csv', idx.lignesEquivalence(idPiece)),
   ];
 }
 
@@ -75,9 +79,9 @@ function consoCalendaireDerniersMois(jeu: JeuDonnees, idMagasin: string, idPiece
     ? new Date(jeu.dateDonnees)
     : new Date(jeu.derniereDateMouvement ?? Date.now());
   const debut = new Date(fin.getTime() - mois * 30.4375 * 86_400_000);
-  const sorties = jeu.mouvements.filter(
-    (m) => m.idMagasin === idMagasin && m.idPiece === idPiece && m.typeMvt === 'SORTIE'
-  );
+  // Index des SORTIES par (magasin, pièce) : plus aucun parcours de tous les
+  // mouvements (5 800+ lignes) par couple magasin × pièce.
+  const sorties = indexerJeu(jeu).sorties(idMagasin, idPiece);
   return consommationMoyenneJour(
     sorties,
     debut.toISOString().slice(0, 10),
@@ -86,13 +90,13 @@ function consoCalendaireDerniersMois(jeu: JeuDonnees, idMagasin: string, idPiece
 }
 
 function delaiFournisseurMin(jeu: JeuDonnees, idPiece: string): Grandeur {
-  const delais = jeu.catalogue.filter((c) => c.idPiece === idPiece).map((c) => c.delaiLivraisonJours);
+  const delais = indexerJeu(jeu).catalogueDePiece(idPiece).map((c) => c.delaiLivraisonJours);
   if (delais.length === 0) return nonCalculable('Aucun délai fournisseur connu pour cette référence.');
   return grandeur(Math.min(...delais));
 }
 
 function stockDe(jeu: JeuDonnees, idMagasin: string, idPiece: string) {
-  return jeu.stocks.find((s) => s.idMagasin === idMagasin && s.idPiece === idPiece) ?? null;
+  return indexerJeu(jeu).stock(idMagasin, idPiece);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -391,7 +395,10 @@ export function evaluerOffresFournisseurs(
   candidats: Array<{ idPiece: string }>,
   quantiteDemandee: number
 ): OffreEvaluee[] {
-  const offresBrutes = jeu.catalogue.filter((c) => candidats.some((p) => p.idPiece === c.idPiece));
+  // Accès indexé : le catalogue (11 000+ offres sur les CSV réels) n'est plus
+  // parcouru en entier pour chaque comparaison.
+  const idx = indexerJeu(jeu);
+  const offresBrutes = candidats.flatMap((p) => idx.catalogueDePiece(p.idPiece));
   if (offresBrutes.length === 0) return [];
 
   const prixTotaux = offresBrutes.map((o) =>
@@ -450,35 +457,31 @@ const CRITERES: Record<Criticite, string> = {
 
 export function calculerAlertes(jeu: JeuDonnees): Alerte[] {
   const alertes: Alerte[] = [];
+  const idx = indexerJeu(jeu);
   for (const s of jeu.stocks) {
     const dispo = stockDisponible(s.stockPhysique, s.stockReserve);
     const conso = consoCalendaireDerniersMois(jeu, s.idMagasin, s.idPiece);
     const couverture = couvertureJours(dispo, conso.valeur.calculable ? conso.valeur.valeur : 0);
     const delai = delaiFournisseurMin(jeu, s.idPiece);
-    if (!couverture.calculable || !delai.calculable) {
-      // Signaler seulement si un seuil min est franchi sans couverture calculable
-      if (dispo <= s.seuilMin) {
-        alertes.push({
-          idMagasin: s.idMagasin, idPiece: s.idPiece,
-          designation: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.designation ?? s.idPiece,
-          categorie: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.categorie ?? 'AUTO',
-          criticite: 'critique',
-          couvertureJours: couverture, delaiReapproJours: delai, ecartAuSeuil: dispo - s.seuilMin,
-          alternatives: [], actionSuggeree: CRITERES.critique,
-          detail: `Couverture non calculable (${!couverture.calculable ? couverture.motif : ''}) et stock disponible ${dispo} ≤ seuil min ${s.seuilMin}.`,
-          sources: baseSources(jeu, s.idMagasin, s.idPiece), dateDonnees: jeu.dateDonnees,
-        });
-      }
-      continue;
-    }
+    const piece = idx.piece(s.idPiece);
+    // Une alerte de rupture est la comparaison d'une couverture à un délai
+    // fournisseur (F3). Sans l'un des deux (consommation nulle, délai inconnu),
+    // il n'y a rien à comparer : la grandeur reste « non calculable » et
+    // signalée comme telle (§5.2), jamais convertie en alerte critique.
+    // Sur les CSV du sujet, 9 800 des 10 237 lignes sont dans ce cas : les
+    // classer « critique » noyait les 35 vraies ruptures sous 9 800 faux
+    // positives et poussait à des pré-commandes injustifiées.
+    if (!couverture.calculable || !delai.calculable) continue;
     if (couverture.valeur >= delai.valeur * 1.2) continue; // marge 20 % avant alerte
-    // Alternatives internes (équivalents en stock ou magasin cédant)
-    const equivalentes = resoudreEquivalences(jeu, s.idPiece).map((e) => e.idPiece);
+    // Alternatives internes (équivalents en stock ou magasin cédant).
+    // Index O(1) : le graphe d'équivalences n'est plus résolu sur 11 000 pièces
+    // à chaque alerte.
+    const equivalentes = idx.piecesDuGroupe(s.idPiece);
     const alternatives: string[] = [];
     for (const id of equivalentes) {
       for (const autre of jeu.magasins) {
         if (autre.idMagasin === s.idMagasin) continue;
-        const st = stockDe(jeu, autre.idMagasin, id);
+        const st = idx.stock(autre.idMagasin, id);
         if (st && stockDisponible(st.stockPhysique, st.stockReserve) > 0) {
           alternatives.push(`${autre.idMagasin} : ${id} (${stockDisponible(st.stockPhysique, st.stockReserve)} u.)`);
         }
@@ -492,8 +495,8 @@ export function calculerAlertes(jeu: JeuDonnees): Alerte[] {
     alertes.push({
       idMagasin: s.idMagasin,
       idPiece: s.idPiece,
-      designation: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.designation ?? s.idPiece,
-      categorie: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.categorie ?? 'AUTO',
+      designation: piece?.designation ?? s.idPiece,
+      categorie: piece?.categorie ?? 'AUTO',
       criticite,
       couvertureJours: couverture,
       delaiReapproJours: delai,
@@ -527,6 +530,16 @@ export function calculerDormants(
     if (!actuelle || m.dateMvt > actuelle) sortieParCle.set(cle, m.dateMvt);
   }
 
+  // Les alertes de rupture sont calculées UNE fois hors de la boucle : elles
+  // étaient rappelées pour chaque couple (stock dormant × autre magasin), ce
+  // qui rejouait 10 000+ stocks à chaque tour (blocage de plusieurs minutes).
+  const alertesParCle = new Map<string, number>();
+  for (const a of calculerAlertes(jeu)) {
+    const k = `${a.idMagasin}::${a.idPiece}`;
+    alertesParCle.set(k, (alertesParCle.get(k) ?? 0) + 1);
+  }
+  const idx = indexerJeu(jeu);
+
   const dormants: StockDormant[] = [];
   for (const s of jeu.stocks) {
     if (idMagasinFiltre && s.idMagasin !== idMagasinFiltre) continue;
@@ -547,10 +560,10 @@ export function calculerDormants(
     if (dispo > 0) {
       for (const autre of jeu.magasins) {
         if (autre.idMagasin === s.idMagasin) continue;
-        const besoins = calculerAlertes(jeu).filter((a) => a.idMagasin === autre.idMagasin && a.idPiece === s.idPiece);
+        const besoins = alertesParCle.get(`${autre.idMagasin}::${s.idPiece}`) ?? 0;
         const consoAutre = consoCalendaireDerniersMois(jeu, autre.idMagasin, s.idPiece);
         const demandeSuffisante =
-          besoins.length > 0 || (consoAutre.valeur.calculable && consoAutre.valeur.valeur > 0);
+          besoins > 0 || (consoAutre.valeur.calculable && consoAutre.valeur.valeur > 0);
         if (!demandeSuffisante) continue;
         const quantiteProposee = Math.min(dispo, Math.max(1, Math.ceil(consoAutre.valeur.calculable ? consoAutre.valeur.valeur * 30 : 1)));
         redistributions.push({
@@ -561,7 +574,7 @@ export function calculerDormants(
           coutTransfert: autre.coutExpedition,
           delaiTransfertJours: autre.delaiTransfertJours,
           economieVitaeEuros: arrondi2(quantiteProposee * s.pmpEuro - autre.coutExpedition),
-          justification: `${besoins.length > 0 ? 'Alerte de rupture détectée' : 'Consommation active'} chez ${autre.idMagasin} : transfert évite un achat neuf de ${quantiteProposee} × ${s.pmpEuro} € (PMP) pour ${autre.coutExpedition} € de frais, délai ${autre.delaiTransfertJours} j.`,
+          justification: `${besoins > 0 ? 'Alerte de rupture détectée' : 'Consommation active'} chez ${autre.idMagasin} : transfert évite un achat neuf de ${quantiteProposee} × ${s.pmpEuro} € (PMP) pour ${autre.coutExpedition} € de frais, délai ${autre.delaiTransfertJours} j.`,
         });
         if (redistributions.length >= 2) break;
       }
@@ -570,8 +583,8 @@ export function calculerDormants(
     dormants.push({
       idMagasin: s.idMagasin,
       idPiece: s.idPiece,
-      designation: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.designation ?? s.idPiece,
-      categorie: jeu.pieces.find((p) => p.idPiece === s.idPiece)?.categorie ?? 'AUTO',
+      designation: idx.piece(s.idPiece)?.designation ?? s.idPiece,
+      categorie: idx.piece(s.idPiece)?.categorie ?? 'AUTO',
       quantite: dispo,
       pmpEuro: s.pmpEuro,
       valeurImmobilisee: valeurImmobilisee(s.pmpEuro, dispo),
@@ -592,11 +605,11 @@ export function calculerDormants(
 
 export function calculerPrevisions(jeu: JeuDonnees, idMagasinFiltre: string | null = null): Prevision[] {
   const base = new Date(jeu.derniereDateMouvement ?? Date.now());
+  const idx = indexerJeu(jeu);
   const prev: Prevision[] = [];
   for (const s of jeu.stocks) {
     if (idMagasinFiltre && s.idMagasin !== idMagasinFiltre) continue;
-    const sorties =
-      jeu.mouvements.filter((m) => m.idMagasin === s.idMagasin && m.idPiece === s.idPiece && m.typeMvt === 'SORTIE');
+    const sorties = idx.sorties(s.idMagasin, s.idPiece);
     const histo = sorties.map((m) => ({ dateMvt: m.dateMvt, quantite: m.quantite }));
     const mois = new Set(sorties.map((m) => m.dateMvt.slice(0, 7))).size;
     const conso = consoCalendaireDerniersMois(jeu, s.idMagasin, s.idPiece, 12);

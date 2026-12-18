@@ -202,12 +202,13 @@ describe('client Oreus : repli, contrôle et transparence', () => {
       json: async () => ({ choices: [{ message: { content: 'ok' } }] }),
     }));
     vi.stubGlobal('fetch', fetchSpy);
-    const texte = await appelerChatCompletions(
+    const issue = await appelerChatCompletions(
       { cleApi: 'cle', modele: 'mia', base: 'https://ia.oreus.test/v1', extraAiToken: true },
       'Question ?',
       bloc
     );
-    expect(texte).toBe('ok');
+    expect(issue.ok).toBe(true);
+    if (issue.ok) expect(issue.texte).toBe('ok');
     const [url, options] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://ia.oreus.test/v1/chat/completions');
     const entetes = options.headers as Record<string, string>;
