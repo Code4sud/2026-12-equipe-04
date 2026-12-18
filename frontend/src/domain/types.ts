@@ -128,6 +128,9 @@ export interface Niveau2 {
    *  et le détail du cédant sont dans `niveaux[1].quantiteCessible`). */
   quantiteCessible?: number;
   couvertureApresCessionJours?: number | NonCalculable;
+  /** Délai de réapprovisionnement du magasin cédant, tel que renvoyé par l'API
+   *  (sert à comparer la couverture APRÈS cession, jamais un seuil en dur). */
+  delaiReapproJours?: number | NonCalculable;
   economieEuros?: number | NonCalculable;
   /** Détails du cédant retenu, présents dans le wireframe. */
   magasinCedant?: string;

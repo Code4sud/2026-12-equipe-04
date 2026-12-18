@@ -358,6 +358,9 @@ export function versCascade(api: CascadeApi): ReponseCascade {
         couvertureApresCessionJours: retenu
           ? versGrandeur(retenu.couvertureApresCessionJours)
           : undefined,
+        delaiReapproJours: retenu
+          ? versGrandeur(retenu.delaiReapproJours)
+          : undefined,
         economieEuros:
           n.economieEuros === null || n.economieEuros === undefined
             ? nonCalculable("aucune économie chiffrée pour ce niveau")

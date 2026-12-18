@@ -3,6 +3,7 @@ import type {
   BonDeCommande,
   Equivalence,
   Niveau,
+  NonCalculable,
   OffreFournisseur,
   ReponseCascade,
 } from "../domain/types";
@@ -344,11 +345,11 @@ function CarteRecommandation({
       </div>
 
       {n2?.couvertureApresCessionJours !== undefined && n2.magasinCedant && (
-        <div className="inset inset-success" style={{ marginTop: "var(--space-3)" }}>
-          ✓ {n2.magasinCedant} conserve une couverture de{" "}
-          {formatJours(n2.couvertureApresCessionJours)} après cession, supérieure à
-          son délai de réapprovisionnement de 21 jours.
-        </div>
+        <ControleCession
+          magasin={n2.magasinCedant}
+          couverture={n2.couvertureApresCessionJours}
+          delaiReappro={n2.delaiReapproJours}
+        />
       )}
 
       <details className="details" open>
@@ -386,6 +387,55 @@ function CarteRecommandation({
         />
       </div>
     </Card>
+  );
+}
+
+/** Contrôle de la couverture du magasin cédant APRÈS cession.
+ *  Ne présume rien : la comparaison n'est faite que si la couverture ET le
+ *  délai de réappro sont des nombres fournis par l'API (le seuil n'est jamais
+ *  un « 21 jours » écrit en dur). Quand la couverture n'est pas calculable
+ *  (consommation nulle), on l'écrit et on n'affiche pas de ✓. */
+function ControleCession({
+  magasin,
+  couverture,
+  delaiReappro,
+}: {
+  magasin: string;
+  couverture: number | NonCalculable;
+  delaiReappro?: number | NonCalculable;
+}) {
+  const couvConnue = !estNonCalculable(couverture);
+  const delaiConnu = delaiReappro !== undefined && !estNonCalculable(delaiReappro);
+
+  if (!couvConnue) {
+    return (
+      <div className="inset" style={{ marginTop: "var(--space-3)" }}>
+        ⚠ {magasin} : {String(couverture)} Après cession, la comparaison avec son délai de
+        réapprovisionnement n'est donc pas vérifiable.
+      </div>
+    );
+  }
+
+  if (!delaiConnu) {
+    return (
+      <div className="inset" style={{ marginTop: "var(--space-3)" }}>
+        {magasin} conserve une couverture de {formatJours(couverture)} après cession.
+        Délai de réapprovisionnement {delaiReappro === undefined ? "non fourni" : String(delaiReappro)} :
+        comparaison non effectuée.
+      </div>
+    );
+  }
+
+  const suffisant = (couverture as number) >= (delaiReappro as number);
+  return (
+    <div
+      className={`inset ${suffisant ? "inset-success" : "inset-warning"}`}
+      style={{ marginTop: "var(--space-3)" }}
+    >
+      {suffisant ? "✓" : "⚠"} {magasin} conserve une couverture de{" "}
+      {formatJours(couverture)} après cession, {suffisant ? "supérieure" : "INFÉRIEURE"} à son
+      délai de réapprovisionnement de {formatJours(delaiReappro)}.
+    </div>
   );
 }
 

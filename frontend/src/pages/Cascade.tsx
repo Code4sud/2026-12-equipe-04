@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CascadeResult, DemandeForm } from "../ui";
-import { Alert, notifier } from "../ui";
+import { Alert, Card, notifier } from "../ui";
 import {
   postCascade,
   postValidation,
@@ -158,7 +158,7 @@ export function Cascade() {
         </p>
       </div>
 
-      <div className="card">
+      <Card>
         <div className="row" style={{ gap: "var(--space-2)" }}>
           <label className="field" style={{ flex: 1 }}>
             <span className="fieldLabel">Rechercher une référence ou une désignation</span>
@@ -185,18 +185,13 @@ export function Cascade() {
             {rechercheEnCours ? "Recherche…" : "Chercher"}
           </button>
         </div>
-      </div>
+      </Card>
 
       {resultats && (
-        <div className="card">
-          <div className="cardHead">
-            <div>
-              <h2 className="cardTitle">Résultats de recherche</h2>
-              <div className="cardSub">
-                {resultats.resultats.length} référence(s) · cliquez pour retenir la pièce.
-              </div>
-            </div>
-          </div>
+        <Card
+          title="Résultats de recherche"
+          subtitle={`${resultats.resultats.length} référence(s) · cliquez pour retenir la pièce.`}
+        >
           <div className="stack">
             {resultats.resultats.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>
@@ -227,7 +222,7 @@ export function Cascade() {
               ))
             )}
           </div>
-        </div>
+        </Card>
       )}
 
       <DemandeForm
