@@ -1,0 +1,230 @@
+/* STOCK-IA — jetons de design (charte ERP SGAMI v1).
+   Toutes les valeurs sont déclarées ICI, une seule fois. Les composants
+   n'utilisent que var(--…), jamais une couleur ni un espacement en dur.
+   Mêmes noms de variables dans les deux thèmes : [data-fr-theme="dark"] (posé par le DSFR) remplace. */
+
+:root {
+  /* Couleurs — thème clair (par défaut) */
+  --bg: #f6f6f6;
+  --surface: #ffffff;
+  --field: #eeeeee;
+  --border: #dddddd;
+  --border-strong: #929292;
+  --text: #161616;
+  --text-muted: #666666;
+  --primary: #000091;
+  --primary-hover: #1212ff;
+  --primary-soft: #f5f5fe;
+  --primary-tint: #e3e3fd;
+  --on-primary: #ffffff;
+  --success: #18753c;
+  --success-bg: #e8f1ec;
+  --info: #0063cb;
+  --info-bg: #e6effa;
+  --warning: #b34000;
+  --warning-bg: #f7ece6;
+  --error: #ce0500;
+  --error-bg: #fae6e6;
+  /* Rouge Marianne : bloc marque UNIQUEMENT, nulle part ailleurs. */
+  --marianne: #e1000f;
+
+  /* Arrondis */
+  --r-ctl: 6px;
+  --r-card: 12px;
+  --r-pill: 999px;
+
+  /* Échelle d'espacement (unité DSFR v = 4 px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Typographie */
+  --font: "Marianne", Arial, sans-serif;
+  --mono: ui-monospace, Menlolo, Consolas, monospace;
+  --fs-title: 28px;
+  --fs-section: 20px;
+  --fs-card: 16px;
+  --fs-text: 15px;
+  --fs-table: 13px;
+  --fs-caption: 12px;
+
+  --column-width-md: 35rem;
+  --column-width-sm: 22rem;
+  /* Élévation — réservée à ce qui flotte (menus, modales, toasts) */
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.12);
+  /* Voile des fondus du panneau/tiroir */
+  --overlay: rgba(0, 0, 0, 0.4);
+}
+
+[data-fr-theme="dark"] {
+  --bg: #161616;
+  --surface: #1e1e1e;
+  --field: #2a2a2a;
+  --border: #353535;
+  --border-strong: #6a6a6a;
+  --text: #cecece;
+  --text-muted: #929292;
+  --primary: #8585f6;
+  --primary-hover: #a1a1f8;
+  --primary-soft: #1b1b35;
+  --primary-tint: #2a2a5c;
+  --on-primary: #161616;
+  --success: #5dc98a;
+  --success-bg: #27362d;
+  --info: #7da7ff;
+  --info-bg: #2b313e;
+  --warning: #f59a5b;
+  --warning-bg: #3c2f27;
+  --error: #ff8080;
+  --error-bg: #3e2c2c;
+  --marianne: #f95c5e;
+}
+
+/* Réinitialisation minimale */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Échelle typographique de la charte : titre de page 28 px gras (−0,02 em),
+   section 20 px, carte 16 px, texte 15 px, tableau 13 px, légende 12 px. */
+h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--fs-card);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--fs-text);
+  font-weight: 700;
+}
+
+strong {
+  font-weight: 700;
+}
+
+a {
+  color: var(--primary);
+}
+a:hover {
+  color: var(--primary-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary-hover);
+  outline-offset: 2px;
+}
+
+/* Petites utilités sémantiques réutilisées par les composants */
+.mono {
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le DSFR souligne tout lien via background-image et espace les listes :
+   neutralisé pour les liens-composants et les listes de l'app. */
+.navItem,
+.btn,
+.navItem:hover {
+  background-image: none;
+}
+.card ul,
+.card ol {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.card li {
+  padding-bottom: 0;
+}
+/* Le DSFR grise tout button:hover : onglets et segments gardent leur fond. */
+.tabList button.tab:not(:disabled):hover,
+.segGroup button.seg:not(:disabled):not(.isActive):hover {
+  background-color: transparent;
+}
+.segGroup button.seg.isActive:not(:disabled):hover {
+  background-color: var(--surface);
+}
+
+/* Bascule clair/sombre : fondu des couleurs et quart de tour de l'icône (ThemeToggle). */
+@media (prefers-reduced-motion: no-preference) {
+  .themeSwitching,
+  .themeSwitching *,
+  .themeSwitching *::before,
+  .themeSwitching *::after {
+    transition:
+      background-color 0.35s ease,
+      color 0.35s ease,
+      border-color 0.35s ease,
+      fill 0.35s ease,
+      stroke 0.35s ease !important;
+  }
+  .themeSwitching .iconBtn svg {
+    animation: iconTurn 0.35s ease;
+  }
+}
+@keyframes iconTurn {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+  }
+}
+
+/* ===== Mouvement global : retours d'état et apparitions après une action.
+   Tout est coupé si l'utilisateur demande moins d'animations. ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .navItem, .tab, .seg, .chatSuggestion, .detailToggle, .toastClose, .checkRow, .input {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease,
+      box-shadow 150ms ease, transform 120ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .appContentInner, .cascadeResultat, .apparition, .bulleUser, .bulleBot {
+    animation: apparition 220ms ease-out;
+  }
+  /* visibility attend la fin de l'enroulement avant de masquer. */
+  .detailVolet {
+    transition: grid-template-rows 250ms ease, visibility 0s 250ms;
+  }
+  .detailRow.isOpen .detailVolet {
+    transition: grid-template-rows 250ms ease;
+  }
+}
+@keyframes apparition {
+  from { opacity: 0; transform: translateY(6px); }
+}

@@ -18,6 +18,7 @@ import {
   calculerPrevisions,
   executerCascade,
 } from './domain/moteurs.js';
+import { arrondi2, stockDisponible } from './domain/rules.js';
 import { rechercherPieces, resoudreEquivalences } from './domain/refs.js';
 import { creerClientOreus } from './ai/oreus.js';
 import { traiterQuestion } from './ai/router.js';
@@ -75,6 +76,13 @@ const schemaDecision = z.object({
 const schemaAssistant = z.object({
   question: z.string().min(1).max(2000),
   magasin: z.string().min(1).optional(),
+});
+
+const schemaReception = z.object({
+  commande: z.string().min(1).max(120),
+  controlePhysique: z.boolean(),
+  ligneRapprochee: z.boolean(),
+  utilisateur: z.string().min(1).max(120),
 });
 
 class ErreurApi extends Error {
@@ -202,6 +210,79 @@ export function creerApp(contexte: ContexteApp): express.Express {
   // ── GET /api/qualite ────────────────────────────────────────
   app.get('/api/qualite', (_req: Request, res: Response) => {
     res.json(contexte.rapport);
+  });
+
+  // ── GET /api/synthese?magasin= ──────────────────────────────
+  // Indicateurs du tableau de bord : agrégats calculés ICI, jamais par le front.
+  app.get('/api/synthese', (req: Request, res: Response) => {
+    const magasin = typeof req.query['magasin'] === 'string' ? req.query['magasin'] : null;
+    const jeu = contexte.jeu;
+    const alertes = calculerAlertes(jeu);
+    const dormants = calculerDormants(jeu, 12, magasin);
+    const stocks = magasin ? jeu.stocks.filter((s) => s.idMagasin === magasin) : jeu.stocks;
+    const piecesSuivies = new Set(stocks.map((s) => s.idPiece));
+    const pieces = [...piecesSuivies].map((id) => jeu.pieces.find((p) => p.idPiece === id));
+    const parMagasin = jeu.magasins
+      .filter((m) => !magasin || m.idMagasin === magasin)
+      .map((m) => ({
+        idMagasin: m.idMagasin,
+        valeurStockEuro: arrondi2(
+          jeu.stocks
+            .filter((s) => s.idMagasin === m.idMagasin)
+            .reduce((acc, s) => acc + stockDisponible(s.stockPhysique, s.stockReserve) * s.pmpEuro, 0)
+        ),
+        nbAlertes: alertes.filter((a) => a.idMagasin === m.idMagasin).length,
+        valeurDormanteEuro: arrondi2(
+          dormants.filter((d) => d.idMagasin === m.idMagasin).reduce((acc, d) => acc + d.valeurImmobilisee, 0)
+        ),
+      }));
+    res.json({
+      nbReferencesSuivies: piecesSuivies.size,
+      nbReferencesAuto: pieces.filter((p) => p?.categorie === 'AUTO').length,
+      nbReferencesMoto: pieces.filter((p) => p?.categorie === 'MOTO').length,
+      valeurDormanteEuro: arrondi2(dormants.reduce((acc, d) => acc + d.valeurImmobilisee, 0)),
+      nbReferencesDormantes: new Set(dormants.map((d) => d.idPiece)).size,
+      // Somme des économies évitées des redistributions proposées (PMP × quantité − transfert).
+      economiesEstimeesEuro: arrondi2(
+        dormants.reduce(
+          (acc, d) => acc + d.redistributions.reduce((a, r) => a + r.economieVitaeEuros, 0),
+          0
+        )
+      ),
+      parMagasin,
+      dateDonnees: jeu.dateDonnees,
+      sources: [
+        { fichier: 'stocks_magasins.csv', lignes: [] },
+        { fichier: 'mouvements_stocks.csv', lignes: [] },
+      ],
+      calculs: [
+        'valeur stock magasin = Σ (stock_physique − stock_réservé) × PMP',
+        'valeur dormante = Σ PMP × quantité des références sans sortie depuis 12 mois',
+        'économies estimées = Σ (quantité proposée × PMP − coût de transfert) des redistributions proposées',
+        'une référence est comptée dans la catégorie de sa pièce au référentiel',
+      ],
+    });
+  });
+
+  // ── POST /api/receptions — double réception (F7, point 5) ───
+  app.post('/api/receptions', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaReception.safeParse(req.body);
+      if (!parse.success) {
+        throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      }
+      if (!parse.data.controlePhysique || !parse.data.ligneRapprochee) {
+        throw new ErreurApi(422, 'Réception refusée : les deux contrôles (physique et rapprochement) sont requis.');
+      }
+      res.status(201).json({
+        commande: parse.data.commande,
+        statut: 'confirmee',
+        utilisateur: parse.data.utilisateur,
+        date: new Date().toISOString(),
+      });
+    } catch (e) {
+      next(e);
+    }
   });
 
   // ── POST /api/validations (création de proposition) ─────────

@@ -1,0 +1,582 @@
+/* Composants de base de la charte ERP SGAMI v1.
+   Les composants React (ui/) utilisent ces classes. Jetons uniquement :
+   aucune couleur ni espacement en dur dans ces règles. */
+
+/* ===== Boutons =====
+   Cible ≥ 40 px (RGAA), coins 6 px, 14 px medium. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-ctl);
+  font: 500 14px var(--font);
+  border: 1px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+/* Désactivé : gris neutre (comme le DSFR) plutôt qu'un bleu délavé. */
+.btn:disabled {
+  cursor: not-allowed;
+  background: var(--field);
+  border-color: var(--field);
+  color: var(--text-muted);
+}
+.btn-icon {
+  width: 40px;
+  padding: 0;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.btn.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.btn.btn-secondary:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text);
+}
+.btn.btn-ghost:hover:not(:disabled) {
+  background: var(--field);
+}
+
+.btn-danger {
+  background: var(--surface);
+  color: var(--error);
+  border-color: var(--error);
+}
+.btn.btn-danger:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+
+/* ===== Pastilles de statut =====
+   Toujours point + libellé, jamais la couleur seule.
+   Contour : color-mix(in srgb, currentColor 22%, transparent). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1.5;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+.chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.chip-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.chip-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.chip-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.chip-error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+.chip-neutral {
+  background: var(--field);
+  color: var(--text-muted);
+}
+.chip-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ===== Carte =====
+   Séparation par bordure 1 px, jamais d'ombre (élévation = flottant seul). */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  min-width: 0;
+}
+.card-flush .cardBody {
+  padding: 0;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 20px 20px 0;
+}
+.card-flush .cardHead {
+  padding: var(--space-4) 20px;
+  border-bottom: 1px solid var(--border);
+}
+.cardTitle {
+  margin: 0;
+  font-size: var(--fs-card);
+  font-weight: 700;
+}
+.cardSub {
+  margin-top: var(--space-1);
+  font-size: var(--fs-table);
+  color: var(--text-muted);
+}
+.cardBody {
+  padding: var(--space-3) 20px 20px;
+}
+.card:not(.card-flush) > .cardBody:first-child {
+  padding-top: 20px;
+}
+
+/* ===== Carte KPI =====
+   Chiffres tabulaires, 28 px gras (style « Chiffre KPI » de la charte). */
+.kpi {
+  flex: 1;
+  min-width: 170px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.kpiLabel {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.kpiValue {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.kpiBadges {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--space-1);
+  flex-wrap: wrap;
+}
+.kpiFoot {
+  font-size: var(--fs-table);
+  color: var(--text-muted);
+}
+
+/* ===== Contrôle segmenté ===== */
+.segGroup {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--field);
+  border-radius: var(--r-ctl);
+}
+.seg {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: 500 var(--fs-table) var(--font);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.seg:hover {
+  color: var(--text);
+}
+.seg.isActive {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* ===== Onglets ===== */
+.tabList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  font: 500 14px var(--font);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab.isActive {
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+/* ===== Tableau =====
+   Séparation par bordures 1 px, zéro ombre, scroll horizontal. */
+.tableWrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-table);
+}
+.table th {
+  text-align: left;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: var(--space-2) var(--space-3);
+  background: var(--field);
+}
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.table td.num,
+.table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tableEmpty {
+  text-align: center;
+  color: var(--text-muted);
+}
+.tableFoot {
+  padding: var(--space-3) 20px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* ===== Alerte =====
+   Filet vertical à gauche, fond teinté, pas d'ombre (charte). */
+.alert {
+  background: var(--info-bg);
+  border-left: 4px solid var(--info);
+  padding: 10px 14px;
+  font-size: var(--fs-table);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+.alertTitle {
+  margin: 0;
+}
+.alertText {
+  margin-top: var(--space-1);
+}
+.alert-info {
+  background: var(--info-bg);
+  border-left-color: var(--info);
+}
+.alert-info .alertTitle {
+  color: var(--info);
+}
+.alert-warning {
+  background: var(--warning-bg);
+  border-left-color: var(--warning);
+}
+.alert-warning .alertTitle {
+  color: var(--warning);
+}
+.alert-error {
+  background: var(--error-bg);
+  border-left-color: var(--error);
+}
+.alert-error .alertTitle {
+  color: var(--error);
+}
+.alert-success {
+  background: var(--success-bg);
+  border-left-color: var(--success);
+}
+.alert-success .alertTitle {
+  color: var(--success);
+}
+
+/* ===== Champs ===== */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-table);
+  font-weight: 600;
+}
+.fieldLabel {
+  color: var(--text);
+}
+.fieldHint {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.fieldError {
+  font-size: var(--fs-caption);
+  font-style: normal;
+  font-weight: 400;
+  color: var(--error);
+}
+
+.input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid var(--border-strong);
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  background: var(--field);
+  color: var(--text);
+  font: 14px var(--font);
+  width: 100%;
+  box-sizing: border-box;
+}
+.inputSelect {
+  appearance: none;
+}
+.field.hasError .input {
+  border-bottom-color: var(--error);
+}
+
+/* ===== Utilitaires partagés ===== */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.row-top {
+  align-items: flex-start;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.muted {
+  color: var(--text-muted);
+}
+.mono {
+  font-family: var(--mono);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.inset {
+  background: var(--field);
+  padding: var(--space-3);
+  border-radius: 4px;
+}
+.inset-success {
+  background: var(--success-bg);
+  border-left: 4px solid var(--success);
+}
+.inset-error {
+  background: var(--error-bg);
+  border-left: 4px solid var(--error);
+}
+.inset-warning {
+  background: var(--warning-bg);
+  border-left: 4px solid var(--warning);
+}
+
+/* Boutons de décision dans une cellule de tableau (wireframe Controle). */
+.rowCompact {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.rowCompact .btn {
+  padding: 0 10px;
+  font-size: var(--fs-table);
+}
+
+/* Mobile : onglets sur une ligne défilante plutôt qu'empilés. */
+@media (max-width: 61.98em) {
+  .tabList {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tab {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/* ===== Boîte modale (ValidationDialog) : <dialog> natif, élément flottant. ===== */
+.modal {
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+.modal::backdrop {
+  background: var(--overlay);
+}
+.modalIntro {
+  margin: 0;
+  font-size: var(--fs-table);
+}
+.modalTextarea {
+  min-height: 0;
+  padding: var(--space-2) 10px;
+  resize: vertical;
+}
+.modalActions {
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] {
+    animation: menuIn 180ms ease-out;
+  }
+}
+
+/* Sous-ligne dépliable du tableau (DataTable `detail`). */
+.detailToggle {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+}
+.detailToggle svg {
+  transition: transform 0.2s ease;
+}
+.detailToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.table .detailRow td {
+  padding: 0;
+  border-top: 0;
+  background: var(--primary-soft);
+  font-size: var(--fs-caption);
+}
+/* Volet : 0fr → 1fr fait varier la hauteur jusqu'à celle du contenu. */
+.detailVolet {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.detailRow.isOpen .detailVolet {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.detailInterieur {
+  min-height: 0;
+  overflow: hidden;
+}
+.detailContenu {
+  padding: var(--space-2) var(--space-3);
+}
+.alertDetail {
+  gap: var(--space-6);
+}
+
+.table .detailCell {
+  width: 1%;
+  padding-left: 0;
+  padding-right: var(--space-2);
+}
+
+/* ===== Notifications (Toaster) ===== */
+.toaster {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(400px, calc(100vw - 2 * var(--space-4)));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--success);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  font-size: var(--fs-table);
+}
+.toast-error {
+  border-left-color: var(--error);
+}
+.toast > span {
+  flex: 1;
+}
+.toastClose {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+.toastClose:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (max-width: 61.98em) {
+  .toaster {
+    right: var(--space-4);
+    left: var(--space-4);
+    bottom: var(--space-4);
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: menuIn 200ms ease-out;
+  }
+}

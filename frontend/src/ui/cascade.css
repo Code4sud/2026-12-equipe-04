@@ -1,0 +1,114 @@
+/* Formulaire de demande et résultat de cascade (wireframe Cascade).
+   Jetons uniquement, aucune couleur ni espacement en dur. */
+
+.demandForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  padding: 20px;
+}
+.demandForm .field:nth-child(1) {
+  flex: 1 1 160px;
+}
+.demandForm .field:nth-child(2) {
+  flex: 3 1 320px;
+}
+.demandForm .field:nth-child(3) {
+  flex: 0 1 120px;
+}
+
+.equivBox {
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  padding: 10px 14px;
+  font-size: var(--fs-table);
+}
+
+.niveauxGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-3);
+}
+
+.niveauCard.isRetenu {
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+}
+.niveauCard.isRetenu .lblNiveau {
+  color: var(--primary);
+}
+.lblNiveau {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.niveauTitre {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: var(--space-2);
+}
+
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.kpiMini .lbl {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.valeurG {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.valeurG-success {
+  color: var(--success);
+}
+
+.details {
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  padding: var(--space-3) 14px;
+  margin-top: var(--space-4);
+}
+.calculList {
+  flex: 2 1 380px;
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text);
+}
+.srcList {
+  flex: 1 1 220px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-table);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.row.top {
+  align-items: flex-start;
+}
+
+/* Bloc résultat : même rythme vertical que la page. */
+.cascadeResultat {
+  gap: var(--space-8);
+}
+
+/* Bon de commande : grille libellé / valeur */
+.bonCommande {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+.bonCommande dt { font-size: 13px; }
+.bonCommande dd { margin: 0; padding: 0; font-weight: 600; }

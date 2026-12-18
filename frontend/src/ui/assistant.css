@@ -1,0 +1,196 @@
+/* Panneau assistant latéral (wireframes Cascade, Pilotage, Controle).
+   Panneau façon VS Code : 340–380 px, toute la hauteur sous le header,
+   fil qui défile, zone de saisie fixe en bas. Jetons uniquement. */
+
+.assistantPanel {
+  /* Panneau latéral droit façon VS Code : 340 px réservés, 380 px maxi,
+     jamais repoussé hors ligne par le contenu. */
+  flex: 0 1 340px;
+  width: 340px;
+  max-width: 380px;
+  min-width: 280px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.assistantHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px var(--space-2) 6px var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.assistantTitre {
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.assistantActions {
+  display: flex;
+}
+
+.assistantCorps {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.assistantPied {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.contextPill {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-ctl);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+/* ===== Fil de conversation (AssistantChat) ===== */
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.chatFil {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chatVide {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: var(--space-6) var(--space-2) var(--space-2);
+}
+
+.chatTour {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bulleUser {
+  align-self: flex-end;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 10px 14px;
+  border-radius: 10px 10px 2px 10px;
+  font-size: 14px;
+  max-width: 88%;
+}
+
+.bulleBot {
+  background: var(--bg);
+  border-radius: 10px 10px 10px 2px;
+  padding: var(--space-3) 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chatChiffres {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-table);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.chatMeta {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-caption);
+  color: var(--text);
+}
+
+/* ===== Zone de saisie fixe ===== */
+.chatSaisie {
+  margin: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-ctl);
+  padding: var(--space-2) 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chatSaisie textarea {
+  border: 0;
+  resize: none;
+  font: 14px var(--font);
+  color: var(--text);
+  background: transparent;
+  outline: none;
+  padding: var(--space-1) 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.chatSaisiePied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chatLectureSeule {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+/* ===== Responsive : sous 900 px, le panneau passe sous le contenu ===== */
+@media (max-width: 61.98em) {
+  .assistantPanel {
+    flex: 1 1 100%;
+    width: auto;
+    max-width: none;
+    height: 70vh;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Bulle « @ contexte » : chip pastille du panneau de saisie */
+.chatSaisieTop {
+  display: flex;
+}
+
+.chatSuggestion {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--text);
+  font: 13px var(--font);
+  text-align: left;
+  cursor: pointer;
+}

@@ -7,13 +7,11 @@
   "demo": "",
   "video": "",
   "captures": [
-    "captures/01-synthese.png",
+    "captures/01-tableau-de-bord.png",
     "captures/02-cascade-recherche.png",
     "captures/03-cascade-resultat.png",
-    "captures/04-alertes.png",
+    "captures/04-previsions.png",
     "captures/05-dormants.png",
-    "captures/05b-dormants-tableau.png",
-    "captures/06-validation.png",
-    "captures/07-validation-ligne-rejetee.png"
+    "captures/06-validation-depot.png"
   ]
 }

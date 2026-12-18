@@ -1,0 +1,79 @@
+/* Styles des pages Dashboard, Cascale, Controle.
+   Règle du projet : jamais de couleur ni d'espacement en dur dans les composants.
+   Les propriétés strictement identiques aux jetons passent par var(--…).
+   Seuls les micro-épassements qui viennent TELS QUELS des wireframes et de la
+   charte SGAMI (padding des cases 18 px, etc.) sont écrits en crab, documentés
+   en recap d'étape. */
+
+/* Titre secondaire sous le h1 (« 3 magasins pilotes… »). */
+.pageSubtitle {
+  margin-top: var(--space-2);
+  font-size: var(--fs-table);
+}
+
+/* Liste du bloc « Qualité des données » (Main.html). */
+.qualList {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-table);
+}
+
+/* Lien d'action en pied de carte (« Ouvrir le rapport »). */
+.linkAction {
+  display: inline-block;
+  margin-top: var(--space-3);
+  font-size: var(--fs-table);
+  font-weight: 600;
+}
+
+/* Bloc « Économies estimées » (Main.html). */
+.economyValue {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  margin-top: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.economyNote {
+  font-size: var(--fs-table);
+  margin-top: var(--space-1);
+}
+
+/* Bloc « Double réception » (Controle.html). */
+.receIntro {
+  margin-top: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-table);
+}
+.checkRow {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-table);
+}
+.checkRow input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.receConfirm {
+  margin-top: var(--space-3);
+  min-height: 44px;
+}
+.receCol {
+  flex: 2 1 520px;
+  min-width: 0;
+}
+.cellNote {
+  font-size: var(--fs-caption);
+}
+
+/* Note de contexte sous le h1 de Cascade. */
+.sectionIntro {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  font-size: var(--fs-table);
+}
