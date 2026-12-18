@@ -471,9 +471,9 @@ function meilleureOffreFournisseur(
 // ─────────────────────────────────────────────────────────────
 
 const CRITERES: Record<Criticite, string> = {
-  critique: 'Pré-commande fournisseur immédiate (soumise à validation)',
-  eleve: "Transfert d'équilibrage ou pré-commande soumise à validation",
-  modere: 'Suivi rapproché, regroupement de commande',
+  critique: 'Pré-commande immédiate',
+  eleve: 'Transfert ou pré-commande',
+  modere: 'Suivi rapproché',
 };
 
 export function calculerAlertes(jeu: JeuDonnees): Alerte[] {
