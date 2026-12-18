@@ -21,6 +21,7 @@
  */
 
 import { Grandeur } from '../domain/types.js';
+import { PROMPT_SYSTEME } from './prompt.js';
 
 /** Bloc de résultat calculé, seule matière envoyée au rédacteur. */
 export interface BlocCalcule {
@@ -33,6 +34,8 @@ export interface BlocCalcule {
 
 export interface ReponseAssistant {
   reponse: string;
+  /** Titre du bloc calculé, tel qu'affiché par le front au-dessus des chiffres. */
+  titre: string;
   chiffres: Array<{ libelle: string; valeur: string }>;
   calcul: string[];
   sources: Array<{ fichier: string; lignes: number[] }>;
@@ -42,12 +45,19 @@ export interface ReponseAssistant {
   iaUtilisee: boolean;
   /** Cible d'écriture effectivement utilisée, pour la transparence (règle 4). */
   iaCible?: string;
+  /**
+   * Pourquoi le LLM n'a pas rédigé (budget épuisé, clé refusée, délai dépassé,
+   * sortie non conforme…). Null quand le LLM a bien rédigé la réponse.
+   * Exigence de transparence : l'utilisateur voit que la phrase vient du repli.
+   */
+  iaRaisonRepli?: string | null;
 }
 
 /** Résultat d'une reformulation : le texte et sa provenance réelle. */
 export interface ResultatReformulation {
   texte: string;
   viaLLM: boolean;
+  raisonRepli?: string | null;
 }
 
 export interface ClientOreus {
@@ -55,6 +65,8 @@ export interface ClientOreus {
   disponibilite(): boolean;
   /** Cible effectivement utilisée, pour l'affichage de transparence. */
   cible(): string;
+  /** `agent` (instructions côté Oreus) ou `modele` (consigne envoyée). */
+  mode(): ModeOreus;
   /**
    * Reformule un bloc de résultats calculés en français courant.
    * Le rédacteur ne peut ajouter aucun chiffre : sa sortie est vérifiée contre
@@ -78,41 +90,58 @@ export interface ConfigOreus {
   base: string;
   /** Opt-in explicite aux extra AI tokens (en-tête Oreus dédié). */
   extraAiToken: boolean;
+  /**
+   * Vrai quand on parle à un AGENT Oreus (`OREUS_AGENT` renseigné) plutôt
+   * qu'à un modèle brut. Deux différences de contrat, vérifiées sur la
+   * plateforme :
+   *  - ses instructions système sont celles de l'agent (côté Oreus) : on ne
+   *    renvoie pas de message `system`, que l'endpoint agent rejette
+   *    (« Model provider request failed ») ;
+   *  - l'identifiant d'agent s'obtient sur `GET /models` avec la clé agent
+   *    (ex. `hackathon-team-4.stockia.1`), et se passe dans `model`.
+   *  Absent = mode modèle (compatibilité des configurations déjà construites).
+   */
+  agent?: boolean;
 }
 
 export function lireConfigOreus(env: NodeJS.ProcessEnv = process.env): ConfigOreus {
+  // `OREUS_AGENT` : nom lisible de l'agent (ex. `StockIA`), ou son id complet.
+  // Un id complet (`equipe.stockia.1`) est utilisé tel quel ; un simple nom
+  // est résolu par `GET /models` au premier appel (cf. resoudreAgent).
+  const agentBrut = (env['OREUS_AGENT'] ?? '').trim();
+  const modeleBrut = (env['OREUS_MODEL'] ?? '').trim();
   return {
     cleApi: (env['OREUS_API_KEY'] ?? env['OREUS_TOKEN'] ?? '').trim() || null,
-    modele: (env['OREUS_MODEL'] ?? '').trim() || null,
+    // En mode agent, l'agent lui-même tient lieu de `model` dans la requête.
+    modele: agentBrut || modeleBrut || null,
     base: (env['OREUS_API_BASE'] ?? '').trim() || BASE_DEFAUT,
     extraAiToken: (env['OREUS_EXTRA_AI_TOKEN'] ?? '').toLowerCase() === 'true',
+    agent: Boolean(agentBrut),
   };
 }
 
-/** Messages envoyés au rédacteur : consigne stricte, bloc calculé, rien d'autre. */
+/** Mode d'appel Oreus : un modèle brut (`modele`) ou un agent configuré côté
+ *  Oreus (`agent`). */
+export type ModeOreus = 'modele' | 'agent';
+
+/** Messages envoyés au rédacteur : consigne système unique (prompt.ts) et bloc
+ *  calculé, rien d'autre. La consigne vit dans `prompt.ts` pour être recopiée
+ *  telle quelle dans un agent Oreus sans divergence avec le code.
+ *
+ *  En mode AGENT, la consigne est déjà portée par l'agent côté Oreus : le
+ *  message `system` est OMIS (l'endpoint agent le rejette : « Model provider
+ *  request failed »). Seul le bloc calculé part, dans un message `user`. */
 export function construireMessages(
   question: string,
-  bloc: BlocCalcule
+  bloc: BlocCalcule,
+  mode: ModeOreus = 'modele'
 ): Array<{ role: 'system' | 'user'; content: string }> {
-  return [
-    {
-      role: 'system',
-      content:
-        "Tu es le rédacteur de STOCK-IA, assistant d'approvisionnement des garages du ministère de l'Intérieur. " +
-        'Tu reformules en français courant des résultats QUI ONT DÉJÀ ÉTÉ CALCULÉS par le moteur déterministe. ' +
-        'RÈGLES ABSOLUES :\n' +
-        "1. N'ajoute AUCUN chiffre, AUCUNE estimation, AUCUN arrondi absent du bloc fourni : seuls les chiffres du bloc sont autorisés.\n" +
-        '2. Ne calcule rien : ni somme, ni soustraction, ni conversion. Reprends tels quels les valeurs du bloc.\n' +
-        '3. Mentionne la date des données dans la réponse.\n' +
-        '4. Si une grandeur est annoncée « non calculable », dis-le sans la remplacer par une valeur approchée.\n' +
-        '5. Réponds en français, sur un ton professionnel, en 3 phrases au plus.\n' +
-        '6. Aucune action : tu expliques, tu ne valides, ne commandes et ne transfères rien.',
-    },
-    {
-      role: 'user',
-      content: `Question de l'utilisateur : ${question}\n\nRésultats calculés (seule source autorisée) :\n${JSON.stringify(bloc, null, 2)}`,
-    },
-  ];
+  const messageUtilisateur = {
+    role: 'user' as const,
+    content: `Question de l'utilisateur : ${question}\n\nRésultats calculés (seule source autorisée) :\n${JSON.stringify(bloc, null, 2)}`,
+  };
+  if (mode === 'agent') return [messageUtilisateur];
+  return [{ role: 'system', content: PROMPT_SYSTEME }, messageUtilisateur];
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -181,20 +210,43 @@ export function sortieConforme(
   };
 }
 
-/** Reformulation locale déterministe : aucune place à l'hallucination (§7.2). */
+/** Nombre maximal d'éléments repris dans le texte parlé. Au-delà, la réponse
+ *  était illisible (8 400 caractères pour une seule question sur les dormants) :
+ *  les chiffres et calculs complets restent dans la réponse structurée, seul
+ *  le texte est borné. */
+const MAX_CHIFFRES_PARLES = 4;
+const MAX_CALCULS_PARLES = 3;
+const MAX_SOURCES_PARLEES = 3;
+
+/** Reformulation locale déterministe : aucune place à l'hallucination (§7.2).
+ *  Les listes sont bornées SANS compter ce qui est omis : un décompte
+ *  (« 3 autres ») serait un nombre absent du bloc calculé, donc un chiffre
+ *  inventé au sens de la règle 4. Le détail complet reste dans la réponse
+ *  structurée (chiffres, calcul, sources) affichée sous le texte. */
 export function reformulationLocale(bloc: BlocCalcule): string {
   const parties: string[] = [`${bloc.titre} (données du ${bloc.dateDonnees}).`];
   if (bloc.chiffres.length > 0) {
-    parties.push(bloc.chiffres.map((c) => `${c.libelle} : ${c.valeur}`).join(' ; ') + '.');
+    const montres = bloc.chiffres.slice(0, MAX_CHIFFRES_PARLES);
+    const tronque = bloc.chiffres.length > montres.length;
+    parties.push(
+      montres.map((c) => `${c.libelle} : ${c.valeur}`).join(' ; ') +
+        (tronque ? ' ; autres chiffres au détail ci-dessous.' : '.')
+    );
   }
   if (bloc.calcul.length > 0) {
-    parties.push(`Calcul : ${bloc.calcul.join(' ')}`);
+    const montres = bloc.calcul.slice(0, MAX_CALCULS_PARLES);
+    const tronque = bloc.calcul.length > montres.length;
+    parties.push(
+      `Calcul : ${montres.join(' ')}${tronque ? ' (suite du calcul au détail).' : ''}`
+    );
   }
   if (bloc.sources.length > 0) {
+    const montres = bloc.sources.slice(0, MAX_SOURCES_PARLEES);
+    const tronque = bloc.sources.length > montres.length;
     parties.push(
-      `Sources : ${bloc.sources
+      `Sources : ${montres
         .map((s) => `${s.fichier}${s.lignes.length > 0 ? ` (lignes ${s.lignes.join(', ')})` : ''}`)
-        .join(' ; ')}.`
+        .join(' ; ')}${tronque ? ' ; autres sources au détail' : ''}.`
     );
   }
   return parties.join(' ');
@@ -213,22 +265,97 @@ interface RequeteChat {
 
 interface ReponseChat {
   choices?: Array<{ message?: { content?: string } }>;
+  error?: { message?: string; type?: string; code?: string };
+  /** L'endpoint agent renvoie parfois HTTP 200 avec une erreur dans le texte
+   *  du message (constaté : « Model provider request failed »). */
+  message?: string;
 }
 
+/** Contenu renvoyé par l'agent qui est en réalité une panne du fournisseur
+ *  (HTTP 200, sans usage de tokens). Reconnu pour ne pas le présenter comme
+ *  une réponse rédigée. */
+export const EST_PANNE_FOURNISSEUR = /^model provider request failed\.?$/i;
+
+/** GET /models avec la clé d'agent : rend l'unique identifiant d'agent.
+ *  Constaté sur la plateforme : avec une clé agent, `data[]` contient un seul
+ *  élément (`<equipe>.<agent>.<n>`), quel que soit le nom passé dans `model`. */
+export async function listerAgentsOreus(
+  config: Pick<ConfigOreus, 'cleApi' | 'base'>
+): Promise<{ ok: true; ids: string[] } | { ok: false; raison: string }> {
+  if (!config.cleApi) return { ok: false, raison: 'Clé Oreus absente.' };
+  try {
+    const reponse = await fetch(`${config.base.replace(/\/$/, '')}/models`, {
+      headers: { authorization: `Bearer ${config.cleApi}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!reponse.ok) return { ok: false, raison: `HTTP ${reponse.status} sur /models` };
+    const corps = (await reponse.json()) as { data?: Array<{ id?: string }> };
+    const ids = (corps.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return { ok: false, raison: '/models ne renvoie aucun agent pour cette clé.' };
+    return { ok: true, ids };
+  } catch (e) {
+    return { ok: false, raison: `Appel /models en échec (${(e as Error).message})` };
+  }
+}
+
+/** Résout l'identifiant à passer dans `model` quand `OREUS_AGENT` porte un
+ *  NOM (« StockIA ») et non un identifiant complet. Un id complet (avec un
+ *  point) est gardé tel quel ; un nom est cherché parmi les ids renvoyés par
+ *  `GET /models`, en correspondance exacte ou par fragment (« stockia »). */
+export async function resoudreModeleOreus(
+  config: ConfigOreus
+): Promise<{ ok: true; modele: string } | { ok: false; raison: string }> {
+  if (!config.modele) return { ok: false, raison: 'Model absent.' };
+  // Un id complet d'agent contient déjà un point (equipe.agent.n) : rien à faire.
+  if (!config.agent || config.modele.includes('.')) return { ok: true, modele: config.modele };
+
+  const liste = await listerAgentsOreus(config);
+  if (!liste.ok) return { ok: false, raison: liste.raison };
+  const cherche = config.modele.toLowerCase();
+  const exact = liste.ids.find((id) => id.toLowerCase() === cherche);
+  if (exact) return { ok: true, modele: exact };
+  const fragment = liste.ids.find((id) => id.toLowerCase().includes(cherche));
+  if (fragment) return { ok: true, modele: fragment };
+  return {
+    ok: false,
+    raison: `Aucun agent nommé « ${config.modele} » parmi [${liste.ids.join(', ')}].`,
+  };
+}
+
+/** Issue d'un appel chat completions : texte du modèle, ou motif de repli.
+ *  `definitive` : la panne ne se répare pas en réessayant tout de suite
+ *  (budget épuisé, clé refusée) → le client ouvre un coupe-circuit. */
+export type IssueChat =
+  | { ok: true; texte: string }
+  | { ok: false; raison: string; definitive?: boolean };
+
+/** Durée par défaut du coupe-circuit après une panne définitive (5 minutes). */
+const COOLDOWN_DEFAUT_MS = 5 * 60 * 1000;
+
+/** Une panne qui ne se répare qu'après intervention (budget, clé, config). */
+const estPanneDefinitive = (statut: number, type: string): boolean =>
+  statut === 401 || statut === 403 || statut === 422 || type === 'budget_exceeded';
+
 /**
- * Appel du chat completions Oreus. Échec → null (le repli local est fait en
- * amont). Les codes documentés (401/403 clé, 409 extra AI tokens, 429 budget,
- * 502 fournisseur) ne produisent jamais de chiffre inventé.
+ * Appel du chat completions Oreus. Tout échec est rendu avec son MOTIF
+ * (budget épuisé, clé refusée, délai dépassé…), que l'appelant expose pour la
+ * transparence (règle 4). Aucun chiffre n'est jamais inventé dans le repli.
  */
 export async function appelerChatCompletions(
   config: ConfigOreus,
   question: string,
   bloc: BlocCalcule
-): Promise<string | null> {
-  if (!config.cleApi || !config.modele) return null;
+): Promise<IssueChat> {
+  if (!config.cleApi || !config.modele) return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
+  const mode: ModeOreus = config.agent ? 'agent' : 'modele';
+  // En mode agent, `OREUS_AGENT` peut porter un nom (« StockIA ») : on résout
+  // l'identifiant complet d'agent (equipe.agent.n) avant l'appel.
+  const modele = await resoudreModeleOreus(config);
+  if (!modele.ok) return { ok: false, raison: modele.raison, definitive: true };
+
   const corps: RequeteChat = {
-    model: config.modele,
-    messages: construireMessages(question, bloc),
+    model: modele.modele,
+    messages: construireMessages(question, bloc, mode),
     temperature: 0.2,
     stream: false,
   };
@@ -243,36 +370,137 @@ export async function appelerChatCompletions(
     method: 'POST',
     headers: entetes,
     body: JSON.stringify(corps),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(30_000),
   });
-  if (!reponse.ok) return null;
+  if (!reponse.ok) {
+    // 422 budget_exceeded, 401/403 clé, 404 agent inconnu, 409 extra AI tokens…
+    let motif = `HTTP ${reponse.status}`;
+    let typeErreur = '';
+    try {
+      const corpsErreur = (await reponse.json()) as ReponseChat;
+      const type = corpsErreur.error?.type ?? corpsErreur.error?.code ?? '';
+      const message =
+        corpsErreur.error?.message ?? corpsErreur.message ?? '';
+      typeErreur = type;
+      if (type === 'budget_exceeded' || message.includes('Budget has been exceeded')) {
+        motif = `budget Oreus épuisé (HTTP ${reponse.status}) : ${message || 'Max budget atteint'}`.trim();
+      } else if (typeErreur === 'AGENT_NOT_FOUND' || message.includes('Agent not found')) {
+        motif = `agent Oreus introuvable (HTTP ${reponse.status}) pour le modèle « ${modele.modele} ».`;
+      } else if (message || type) {
+        motif = `${type || 'erreur'} (HTTP ${reponse.status})${message ? ` : ${message}` : ''}`.slice(0, 240);
+      }
+    } catch {
+      /* réponse non JSON : on garde HTTP <code> */
+    }
+    return {
+      ok: false,
+      raison: motif,
+      ...(estPanneDefinitive(reponse.status, typeErreur) ? { definitive: true } : {}),
+    };
+  }
   const donnees = (await reponse.json()) as ReponseChat;
   const texte = donnees.choices?.[0]?.message?.content;
-  return typeof texte === 'string' && texte.trim().length > 0 ? texte.trim() : null;
+  if (typeof texte !== 'string' || texte.trim().length === 0) {
+    return { ok: false, raison: 'Réponse Oreus vide (aucun contenu dans choices[0].message.content).' };
+  }
+  // L'endpoint agent renvoie parfois HTTP 200 avec « Model provider request
+  // failed » dans le contenu : c'est une panne fournisseur, pas une phrase.
+  if (EST_PANNE_FOURNISSEUR.test(texte.trim())) {
+    return {
+      ok: false,
+      raison: 'Panne fournisseur Oreus (model provider request failed), réponse non exploitable.',
+    };
+  }
+  return { ok: true, texte: texte.trim() };
 }
 
-export function creerClientOreus(env: NodeJS.ProcessEnv = process.env): ClientOreus {
+export function creerClientOreus(
+  env: NodeJS.ProcessEnv = process.env,
+  options: { cooldownMs?: number; maintenant?: () => number } = {}
+): ClientOreus {
   const config = lireConfigOreus(env);
   const configure = Boolean(config.cleApi && config.modele);
+  const cooldownMs = options.cooldownMs ?? COOLDOWN_DEFAUT_MS;
+  const maintenant = options.maintenant ?? (() => Date.now());
+
+  // Coupe-circuit : après une panne définitive (budget épuisé, clé refusée),
+  // on cesse d'appeler Oreus pendant `cooldownMs`. Sans lui, chaque question
+  // payait un aller-retour réseau voué à l'échec avant de retomber en local.
+  let coupeJusquA = 0;
+  let motifCoupe = '';
+  // Cache des réformulations conformes : deux questions identiques sur les
+  // mêmes données rendent exactement le même texte (spécification §7.2) et ne
+  // consomment qu'un seul appel au rédacteur.
+  const cacheReformulations = new Map<string, string>();
+
+  const cleCache = (question: string, bloc: BlocCalcule): string =>
+    JSON.stringify([question, bloc]);
+
   return {
     disponibilite: () => configure,
     cible: () =>
-      configure
-        ? `Oreus Inference API (${config.base}, modèle ${config.modele})`
-        : 'Réformulateur local (Oreus non configuré)',
+      !configure
+        ? 'Réformulateur local (Oreus non configuré)'
+        : config.agent
+          ? `Agent Oreus « ${config.modele} » (${config.base})`
+          : `Oreus Inference API (${config.base}, modèle ${config.modele})`,
+    mode: () => (config.agent ? 'agent' : 'modele'),
     async reformuler(question: string, bloc: BlocCalcule): Promise<ResultatReformulation> {
-      if (!configure) return { texte: reformulationLocale(bloc), viaLLM: false };
+      if (!configure) {
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: 'Oreus non configuré (OREUS_API_KEY ou OREUS_MODEL absent) : rédaction locale.',
+        };
+      }
+      const cle = cleCache(question, bloc);
+      const enCache = cacheReformulations.get(cle);
+      if (enCache !== undefined) {
+        return { texte: enCache, viaLLM: true, raisonRepli: null };
+      }
+      const instant = maintenant();
+      if (instant < coupeJusquA) {
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: `Coupe-circuit Oreus actif encore ${Math.ceil((coupeJusquA - instant) / 1000)} s (${motifCoupe}).`,
+        };
+      }
       try {
-        const texte = await appelerChatCompletions(config, question, bloc);
-        if (texte === null) return { texte: reformulationLocale(bloc), viaLLM: false };
+        const issue = await appelerChatCompletions(config, question, bloc);
+        if (!issue.ok) {
+          if (issue.definitive) {
+            coupeJusquA = maintenant() + cooldownMs;
+            motifCoupe = issue.raison;
+          }
+          return { texte: reformulationLocale(bloc), viaLLM: false, raisonRepli: issue.raison };
+        }
         // Contrôle anti-hallucination : le rédacteur ne peut sortir que les
         // chiffres déjà calculés, sinon repli déterministe.
-        const { conforme } = sortieConforme(texte, bloc);
-        return conforme ? { texte, viaLLM: true } : { texte: reformulationLocale(bloc), viaLLM: false };
-      } catch {
+        const { conforme, manquants, datesInconnues } = sortieConforme(issue.texte, bloc);
+        if (!conforme) {
+          return {
+            texte: reformulationLocale(bloc),
+            viaLLM: false,
+            raisonRepli: `Sortie Oreus non conforme (chiffres hors bloc calculé : ${manquants.join(', ') || '—'} ; dates : ${datesInconnues.join(', ') || '—'}) : reformulation locale retenue.`,
+          };
+        }
+        // F5 : la date des données doit être CITÉE dans le texte de la réponse.
+        // Le bloc la contient toujours ; si le rédacteur l'omet, on la met en
+        // tête plutôt que de renvoyer une phrase sans date.
+        const texte = issue.texte.includes(bloc.dateDonnees)
+          ? issue.texte
+          : `${issue.texte} (données du ${bloc.dateDonnees})`;
+        cacheReformulations.set(cle, texte);
+        return { texte, viaLLM: true, raisonRepli: null };
+      } catch (e) {
         // Réseau, timeout, JSON invalide : la démonstration ne dépend jamais
         // d'un souci d'infrastructure, la chaîne reste exécutable.
-        return { texte: reformulationLocale(bloc), viaLLM: false };
+        return {
+          texte: reformulationLocale(bloc),
+          viaLLM: false,
+          raisonRepli: `Appel Oreus en échec (${(e as Error).message}) : rédaction locale.`,
+        };
       }
     },
   };

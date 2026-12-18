@@ -134,12 +134,43 @@ Inference API** (règle 3 : plateforme et SDK Oreus uniquement, aucune autre IA)
   locale déterministe. Aucune estimation, aucun chiffre invérifiable.
 - **Refus explicite** hors périmètre : jamais d'estimation, réponse 100 %
   déterministe sans envoi au modèle.
+- **Deux modes** (même endpoint `chat/completions`) :
+  - *agent* (`OREUS_AGENT` renseigné, ex. `StockIA`) : l'agent Oreus porte la
+    consigne système (côté Oreus) ; le nom est résolu en id d'agent
+    (`<equipe>.<agent>.<n>`) par `GET /models` avec la clé agent, puis passé dans
+    `model`. Le message `system` est **omis** (l'endpoint agent le rejette :
+    « Model provider request failed ») ;
+  - *modèle* (`OREUS_MODEL` seul) : la consigne système de `src/ai/prompt.ts`
+    est envoyée en message `system`, comme avant.
+  Le mode agent est sélectionné automatiquement dès que `OREUS_AGENT` est non
+  vide ; sans lui, `OREUS_MODEL` sert de modèle brut.
 - **Réversibilité** : tout l'appel Oreus est isolé dans `src/ai/oreus.ts`
   (endpoint unique `chat/completions`). Sans clé configurée, la chaîne passe en
   reformulation locale, sans perte de fonctionnalité.
-- **Transparence** : `iaUtilisee` (le texte vient-il réellement du LLM) et
-  `iaCible` figurent dans la réponse, avec la date des données, les sources et
-  le calcul.
+- **Transparence** : `iaUtilisee` (le texte vient-il réellement du LLM),
+  `iaCible` et `iaRaisonRepli` figurent dans la réponse, avec la date des
+  données, les sources et le calcul.
+- **Date citée obligatoirement (F5)** : si le rédacteur omet la date des
+  données dans son texte, elle est ajoutée (`… (données du AAAA-MM-JJ)`).
+- **Coupe-circuit** : une panne définitive côté Oreus (budget épuisé HTTP 422
+  `budget_exceeded`, clé refusée 401/403) suspend les appels pendant 5 minutes
+  au lieu de payer un aller-retour voué à l'échec à chaque question. Les pannes
+  transitoires (429, 502, réseau) ne déclenchent pas le coupe-circuit.
+- **Cache des réformulations** : une même question sur un même bloc calculé
+  rend exactement le même texte (spécification §7.2) sans second appel ;
+  un bloc différent n'est jamais servi par le cache.
+- **Réponses lisibles** : les listes du texte parlé sont bornées (4 chiffres,
+  3 calculs, 3 sources) **sans décompte** (« 3 autres » serait un nombre
+  absent du bloc, donc un chiffre inventé). Le détail complet reste dans les
+  champs structurés `chiffres`, `calcul` et `sources` de la réponse.
+- **Référence introuvable** : en cascade, une pièce non reconnue produit un
+  refus explicite (`titre: « Référence introuvable »`, `refus`) au lieu de
+  lancer le calcul sur une pièce arbitraire du référentiel.
+- **Performance** : `calculerAlertes`, `calculerDormants` et
+  `calculerPrevisions` sont mémoïsés par jeu de données (WeakMap, clé
+  `(seuil, magasin)` pour les dormants et le magasin pour les prévisions).
+  Sur les CSV réels, `calculerPrevisions` coûtait ~1,4 s à chaque appel ; il
+  n'est plus rejoué par le tableau de bord, le pilotage et l'assistant.
 
 ### Configuration (dans `.env`, jamais commité)
 
@@ -263,7 +294,8 @@ ne demande aucune refonte.
 | `DATA_SOURCE` | `auto` (PostgreSQL → CSV), `csv`, `postgres` | `auto` |
 | `FALLBACK_DATE_DONNEES` | Date de secours si les CSV n'en portent pas | `2026-12-15` |
 | `OREUS_API_KEY` | Clé API Bearer de l'Oreus Inference API | (secret, `.env` uniquement) |
-| `OREUS_MODEL` | Modèle appelé ou id d'agent | `mon-modele-agno` |
+| `OREUS_AGENT` | Agent Oreus (nom lisible résolu via `GET /models`, ou id complet). Renseigné = mode agent : ses instructions sont côté Oreus, le backend n'envoie pas de message `system`. Vide = mode modèle brut. | (vide) |
+| `OREUS_MODEL` | Modèle appelé (mode modèle brut, quand `OREUS_AGENT` est vide) | `mon-modele-agno` |
 | `OREUS_API_BASE` | URL de base de l'Inference API | `https://app.oreus.ai/api/v1/external/inference` |
 | `OREUS_EXTRA_AI_TOKEN` | Opt-in extra AI tokens (`true`/`false`) | `false` |
 

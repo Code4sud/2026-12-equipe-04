@@ -18,15 +18,32 @@ import {
   calculerPrevisions,
   executerCascade,
 } from './domain/moteurs.js';
+import { arrondi2, stockDisponible } from './domain/rules.js';
 import { rechercherPieces, resoudreEquivalences } from './domain/refs.js';
 import { creerClientOreus } from './ai/oreus.js';
 import { traiterQuestion } from './ai/router.js';
+import { lireDossierCsv } from './data/csv.js';
+import { construireJeu } from './data/qualite.js';
+import {
+  dossierAImporter,
+  enregistrerCorrection,
+  etatValidation,
+  renduTexte,
+  retirerCorrection,
+} from './data/serviceValidation.js';
+import { importerJeuEnBase } from './db/importCsv.js';
 
 export interface ContexteApp {
   jeu: JeuDonnees;
   rapport: RapportQualite;
   source: 'csv' | 'postgres' | 'vide';
   registre?: RegistreValidations;
+  /** Dossier des CSV sources ; défaut : config.csvDir. */
+  csvDir?: string;
+  /** Dossier inscriptible du journal de corrections ; défaut : config.correctionsDir. */
+  correctionsDir?: string;
+  /** Recharge le jeu en mémoire après une réinjection (fourni par index.ts). */
+  recharger?: () => Promise<void>;
 }
 
 const schemaCascade = z.object({
@@ -59,6 +76,13 @@ const schemaDecision = z.object({
 const schemaAssistant = z.object({
   question: z.string().min(1).max(2000),
   magasin: z.string().min(1).optional(),
+});
+
+const schemaReception = z.object({
+  commande: z.string().min(1).max(120),
+  controlePhysique: z.boolean(),
+  ligneRapprochee: z.boolean(),
+  utilisateur: z.string().min(1).max(120),
 });
 
 class ErreurApi extends Error {
@@ -188,6 +212,79 @@ export function creerApp(contexte: ContexteApp): express.Express {
     res.json(contexte.rapport);
   });
 
+  // ── GET /api/synthese?magasin= ──────────────────────────────
+  // Indicateurs du tableau de bord : agrégats calculés ICI, jamais par le front.
+  app.get('/api/synthese', (req: Request, res: Response) => {
+    const magasin = typeof req.query['magasin'] === 'string' ? req.query['magasin'] : null;
+    const jeu = contexte.jeu;
+    const alertes = calculerAlertes(jeu);
+    const dormants = calculerDormants(jeu, 12, magasin);
+    const stocks = magasin ? jeu.stocks.filter((s) => s.idMagasin === magasin) : jeu.stocks;
+    const piecesSuivies = new Set(stocks.map((s) => s.idPiece));
+    const pieces = [...piecesSuivies].map((id) => jeu.pieces.find((p) => p.idPiece === id));
+    const parMagasin = jeu.magasins
+      .filter((m) => !magasin || m.idMagasin === magasin)
+      .map((m) => ({
+        idMagasin: m.idMagasin,
+        valeurStockEuro: arrondi2(
+          jeu.stocks
+            .filter((s) => s.idMagasin === m.idMagasin)
+            .reduce((acc, s) => acc + stockDisponible(s.stockPhysique, s.stockReserve) * s.pmpEuro, 0)
+        ),
+        nbAlertes: alertes.filter((a) => a.idMagasin === m.idMagasin).length,
+        valeurDormanteEuro: arrondi2(
+          dormants.filter((d) => d.idMagasin === m.idMagasin).reduce((acc, d) => acc + d.valeurImmobilisee, 0)
+        ),
+      }));
+    res.json({
+      nbReferencesSuivies: piecesSuivies.size,
+      nbReferencesAuto: pieces.filter((p) => p?.categorie === 'AUTO').length,
+      nbReferencesMoto: pieces.filter((p) => p?.categorie === 'MOTO').length,
+      valeurDormanteEuro: arrondi2(dormants.reduce((acc, d) => acc + d.valeurImmobilisee, 0)),
+      nbReferencesDormantes: new Set(dormants.map((d) => d.idPiece)).size,
+      // Somme des économies évitées des redistributions proposées (PMP × quantité − transfert).
+      economiesEstimeesEuro: arrondi2(
+        dormants.reduce(
+          (acc, d) => acc + d.redistributions.reduce((a, r) => a + r.economieVitaeEuros, 0),
+          0
+        )
+      ),
+      parMagasin,
+      dateDonnees: jeu.dateDonnees,
+      sources: [
+        { fichier: 'stocks_magasins.csv', lignes: [] },
+        { fichier: 'mouvements_stocks.csv', lignes: [] },
+      ],
+      calculs: [
+        'valeur stock magasin = Σ (stock_physique − stock_réservé) × PMP',
+        'valeur dormante = Σ PMP × quantité des références sans sortie depuis 12 mois',
+        'économies estimées = Σ (quantité proposée × PMP − coût de transfert) des redistributions proposées',
+        'une référence est comptée dans la catégorie de sa pièce au référentiel',
+      ],
+    });
+  });
+
+  // ── POST /api/receptions — double réception (F7, point 5) ───
+  app.post('/api/receptions', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaReception.safeParse(req.body);
+      if (!parse.success) {
+        throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      }
+      if (!parse.data.controlePhysique || !parse.data.ligneRapprochee) {
+        throw new ErreurApi(422, 'Réception refusée : les deux contrôles (physique et rapprochement) sont requis.');
+      }
+      res.status(201).json({
+        commande: parse.data.commande,
+        statut: 'confirmee',
+        utilisateur: parse.data.utilisateur,
+        date: new Date().toISOString(),
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+
   // ── POST /api/validations (création de proposition) ─────────
   app.post('/api/validations', (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -235,6 +332,93 @@ export function creerApp(contexte: ContexteApp): express.Express {
         idMagasin: parse.data.magasin,
       });
       res.json(reponse);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ── Validation du dépôt CSV, corrections et réinjection ─────
+  const dossierCsvApi = contexte.csvDir ?? config.csvDir;
+  const dossierCorrectionsApi = contexte.correctionsDir ?? config.correctionsDir;
+
+  const schemaCorrection = z.object({
+    fichier: z.string().min(1),
+    ligne: z.number().int().positive(),
+    champ: z.string().min(1),
+    nouvelleValeur: z.string().nullable(),
+    motif: z.string().min(1).max(500),
+    auteur: z.string().min(1).max(120),
+    regle: z.string().max(20).optional(),
+    action: z.enum(['modifier', 'supprimer']).optional(),
+  });
+
+  // GET /api/donnees/validation — rapport complet + lignes invalides + corrections
+  app.get('/api/donnees/validation', (_req: Request, res: Response) => {
+    res.json(etatValidation(dossierCsvApi, dossierCorrectionsApi));
+  });
+
+  // GET /api/donnees/validation/texte — le même rapport, en texte lisible
+  app.get('/api/donnees/validation/texte', (_req: Request, res: Response) => {
+    res.type('text/plain').send(renduTexte(etatValidation(dossierCsvApi, dossierCorrectionsApi)));
+  });
+
+  // POST /api/donnees/corrections — consigne une correction (journal)
+  app.post('/api/donnees/corrections', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parse = schemaCorrection.safeParse(req.body);
+      if (!parse.success) {
+        throw new ErreurApi(400, `Corps invalide : ${parse.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      }
+      const correction = enregistrerCorrection(dossierCsvApi, dossierCorrectionsApi, parse.data);
+      const etat = etatValidation(dossierCsvApi, dossierCorrectionsApi);
+      res.status(201).json({ correction, etat });
+    } catch (e) {
+      if (e instanceof Error && !(e instanceof ErreurApi)) {
+        next(new ErreurApi(422, e.message));
+        return;
+      }
+      next(e);
+    }
+  });
+
+  // DELETE /api/donnees/corrections/:id — retire une correction du journal
+  app.delete('/api/donnees/corrections/:id', (req: Request, res: Response) => {
+    const id = req.params['id'] ?? '';
+    const retiree = retirerCorrection(dossierCorrectionsApi, id);
+    if (!retiree) throw new ErreurApi(404, `Correction inconnue : ${id}.`);
+    res.json({ retiree: true, etat: etatValidation(dossierCsvApi, dossierCorrectionsApi) });
+  });
+
+  // POST /api/donnees/reinjecter — revalide le lot corrigé et l'importe
+  app.post('/api/donnees/reinjecter', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const etat = etatValidation(dossierCsvApi, dossierCorrectionsApi);
+      if (etat.bloquants.length > 0) {
+        throw new ErreurApi(
+          422,
+          `Réinjection refusée : ${etat.bloquants.length} constat(s) bloquant(s) subsistent.`
+        );
+      }
+      if (!config.databaseUrl) {
+        throw new ErreurApi(503, 'DATABASE_URL absente : réinjection impossible sans base.');
+      }
+      const dossier = dossierAImporter(dossierCsvApi, dossierCorrectionsApi);
+      const { jeu, rapport } = construireJeu(lireDossierCsv(dossier));
+      if (!jeu.dateDonnees) jeu.dateDonnees = config.fallbackDateDonnees;
+      const resume = await importerJeuEnBase(
+        jeu,
+        rapport,
+        config.databaseUrl,
+        etat.lotApplique ? 'csv-corrige' : 'csv-import'
+      );
+      await contexte.recharger?.();
+      res.json({
+        rejete: false,
+        dossierImporte: dossier,
+        corrige: etat.lotApplique,
+        resume,
+        etat: etatValidation(dossierCsvApi, dossierCorrectionsApi),
+      });
     } catch (e) {
       next(e);
     }

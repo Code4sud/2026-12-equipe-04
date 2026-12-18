@@ -6,18 +6,13 @@
  */
 
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import pg from 'pg';
 
 import { config } from '../src/config.js';
 import { lireDossierCsv } from '../src/data/csv.js';
 import { construireJeu } from '../src/data/qualite.js';
-
-function fmtDate(v: string): string | null {
-  if (!v) return null;
-  const t = Date.parse(v);
-  return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
-}
+import { validerDossier } from '../src/data/validation.js';
+import { dossierAImporter } from '../src/data/serviceValidation.js';
+import { importerJeuEnBase } from '../src/db/importCsv.js';
 
 async function main(): Promise<void> {
   const url = config.databaseUrl;
@@ -25,11 +20,14 @@ async function main(): Promise<void> {
     console.error('DATABASE_URL est absente (cf. .env.example).');
     process.exit(1);
   }
-  const dossier = resolve(config.csvDir);
-  if (!existsSync(dossier)) {
-    console.error(`Dossier CSV introuvable : ${dossier}. Placez les 5 CSV du sujet dedans.`);
+  const dossierSource = config.csvDir;
+  if (!existsSync(dossierSource)) {
+    console.error(`Dossier CSV introuvable : ${dossierSource}. Placez les 5 CSV du sujet dedans.`);
     process.exit(1);
   }
+  // Les corrections consignées dans corrections.json sont appliquées dans un
+  // lot à côté ; c'est ce lot-là qui est importé à la place des sources.
+  const dossier = dossierAImporter(dossierSource, config.correctionsDir);
 
   const brut = lireDossierCsv(dossier);
   const fichiersTrouves = Object.entries(brut)
@@ -47,107 +45,39 @@ async function main(): Promise<void> {
   const { jeu, rapport } = construireJeu(brut);
   if (!jeu.dateDonnees) jeu.dateDonnees = config.fallbackDateDonnees;
 
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  try {
-    await client.query('BEGIN');
-    // Référentiels (upsert idempotent)
-    for (const m of jeu.magasins) {
-      await client.query(
-        `INSERT INTO magasins (id_magasin, zone_anon, delai_transfert_jours, cout_expedition)
-         VALUES ($1,$2,$3,$4) ON CONFLICT (id_magasin) DO UPDATE
-         SET zone_anon = EXCLUDED.zone_anon, delai_transfert_jours = EXCLUDED.delai_transfert_jours, cout_expedition = EXCLUDED.cout_expedition`,
-        [m.idMagasin, m.zoneAnon, m.delaiTransfertJours, m.coutExpedition]
-      );
-    }
-    for (const f of jeu.fournisseurs) {
-      await client.query(
-        `INSERT INTO fournisseurs (id_fournisseur, libelle) VALUES ($1,$2)
-         ON CONFLICT (id_fournisseur) DO NOTHING`,
-        [f.idFournisseur, f.libelle]
-      );
-    }
-    for (const p of jeu.pieces) {
-      await client.query(
-        `INSERT INTO pieces (id_piece, designation, designation_normalisee, categorie, famille)
-         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id_piece) DO UPDATE
-         SET designation = EXCLUDED.designation, designation_normalisee = EXCLUDED.designation_normalisee, categorie = EXCLUDED.categorie`,
-        [p.idPiece, p.designation, p.designationNormalisee, p.categorie, p.famille]
-      );
-    }
-    for (const e of jeu.equivalences) {
-      await client.query(
-        `INSERT INTO equivalences (id_piece, id_equivalence, fabricant_anon, type_fabricant, ref_fabricant)
-         VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id_piece, id_equivalence) DO NOTHING`,
-        [e.idPiece, e.idEquivalence, e.fabricantAnon, e.typeFabricant, e.refFabricant]
-      );
-    }
-    for (const c of jeu.compatibilites) {
-      await client.query(
-        `INSERT INTO compatibilites (id_piece, id_vehicule) VALUES ($1,$2)
-         ON CONFLICT (id_piece, id_vehicule) DO NOTHING`,
-        [c.idPiece, c.idVehicule]
-      );
-    }
-    // Stocks (remplacement cohérent par clé)
-    for (const s of jeu.stocks) {
-      await client.query(
-        `INSERT INTO stocks (id_magasin, id_piece, stock_physique, stock_reserve, seuil_min, pmp_euro, date_extraction)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id_magasin, id_piece) DO UPDATE
-         SET stock_physique = EXCLUDED.stock_physique, stock_reserve = EXCLUDED.stock_reserve,
-             seuil_min = EXCLUDED.seuil_min, pmp_euro = EXCLUDED.pmp_euro, date_extraction = EXCLUDED.date_extraction`,
-        [s.idMagasin, s.idPiece, s.stockPhysique, s.stockReserve, s.seuilMin, s.pmpEuro, fmtDate(s.dateExtraction)]
-      );
-    }
-    for (const m of jeu.mouvements) {
-      await client.query(
-        `INSERT INTO mouvements (id_mouvement, id_magasin, id_piece, type_mvt, quantite, date_mvt)
-         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id_mouvement) DO NOTHING`,
-        [m.idMouvement, m.idMagasin, m.idPiece, m.typeMvt, m.quantite, fmtDate(m.dateMvt)]
-      );
-    }
-    for (const c of jeu.catalogue) {
-      await client.query(
-        `INSERT INTO catalogue_four (id_fournisseur, id_piece, prix_unitaire_ht, delai_livraison_jours, quantite_min, disponibilite)
-         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id_fournisseur, id_piece) DO UPDATE
-         SET prix_unitaire_ht = EXCLUDED.prix_unitaire_ht, delai_livraison_jours = EXCLUDED.delai_livraison_jours,
-             quantite_min = EXCLUDED.quantite_min, disponibilite = EXCLUDED.disponibilite`,
-        [c.idFournisseur, c.idPiece, c.prixUnitaireHt, c.delaiLivraisonJours, c.quantiteMin, c.disponibilite]
-      );
-    }
-    // Rapport qualité (traçabilité, jamais de nettoyage silencieux)
-    await client.query('DELETE FROM anomalies_qualite');
-    for (const a of rapport.anomalies) {
-      await client.query(
-        `INSERT INTO anomalies_qualite (fichier, ligne, famille, champ, valeur, traitement, impact)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [a.fichier, a.ligne, a.famille, a.champ, a.valeur, a.traitement, a.impact]
-      );
-    }
-    await client.query(
-      `INSERT INTO import_meta (cle, valeur) VALUES ('date_donnees', $1), ('jeu', 'csv-import')
-       ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`,
-      [jeu.dateDonnees]
+  // Contrôle de validation du dépôt (§8) : refuse le lot avant toute écriture
+  // en base s'il présente un constat bloquant (structure, types, clés,
+  // cohérences, ou plafond de rejet). Les avertissements n'arrêtent rien.
+  const rejetsParFichier: Record<string, number> = {};
+  for (const f of rapport.fichiersTraites) rejetsParFichier[f.fichier] = f.lignesQuarantaine;
+  const validation = validerDossier(dossier, { rejetsParFichier });
+  if (validation.bloquant) {
+    const bloquants = validation.constats.filter((c) => c.gravite === 'BLOQUANT');
+    console.error(
+      `[STOCK-IA] validation REFUSÉE : ${bloquants.length} constat(s) bloquant(s). Import annulé, rien n'a été écrit.`
     );
-    // Décomptes qualité exacts de l'import (lignes lues, quarantaine,
-    // rapprochements) : les tables ne gardent que les données nettoyées, donc
-    // ces statistiques sont conservées ici pour que GET /api/qualite rende le
-    // même rapport qu'en repli CSV (§6.3, aucun nettoyage silencieux).
-    await client.query(
-      `INSERT INTO import_meta (cle, valeur) VALUES ('qualite_fichiers', $1), ('qualite_rapprochements', $2)
-       ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`,
-      [JSON.stringify(rapport.fichiersTraites), JSON.stringify(rapport.rapprochementsLibelles)]
-    );
-    await client.query('COMMIT');
-
-    console.log(`[STOCK-IA] import terminé : ${jeu.stocks.length} stocks, ${jeu.mouvements.length} mouvements, ${jeu.pieces.length} pièces.`);
-    console.log(`[STOCK-IA] qualité : ${rapport.anomalies.length} anomalies documentées (consultable via GET /api/qualite).`);
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw e;
-  } finally {
-    await client.end();
+    for (const c of bloquants.slice(0, 20)) {
+      console.error(`  ${c.fichier}:${c.ligne ?? '-'} ${c.regle} ${c.champ ?? ''} — ${c.message}`);
+    }
+    if (bloquants.length > 20) console.error(`  … et ${bloquants.length - 20} autres.`);
+    console.error(`[STOCK-IA] détail complet : npm run db:check`);
+    process.exit(1);
   }
+  if (validation.resume.avertissements > 0) {
+    console.warn(
+      `[STOCK-IA] validation acceptée avec ${validation.resume.avertissements} avertissement(s) (voir npm run db:check).`
+    );
+  }
+
+  const resume = await importerJeuEnBase(
+    jeu,
+    rapport,
+    url,
+    dossier === dossierSource ? 'csv-import' : 'csv-corrige'
+  );
+
+  console.log(`[STOCK-IA] import terminé : ${resume.stocks} stocks, ${resume.mouvements} mouvements, ${resume.pieces} pièces (jeu : ${resume.jeu}).`);
+  console.log(`[STOCK-IA] qualité : ${resume.anomalies} anomalies documentées (consultable via GET /api/qualite).`);
 }
 
 main().catch((e) => {

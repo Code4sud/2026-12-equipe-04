@@ -73,10 +73,23 @@ async function preparerDonnees(): Promise<ContexteApp> {
 
 async function demarrer(): Promise<void> {
   const contexte = await preparerDonnees();
-  const app = creerApp(contexte);
+  // Après une réinjection depuis l'API, le jeu en mémoire doit suivre la base
+  // (ou les CSV) : sans ce rechargement, l'API montrerait les anciennes données.
+  const contexteMutable: ContexteApp = {
+    ...contexte,
+    csvDir: config.csvDir,
+    correctionsDir: config.correctionsDir,
+    recharger: async () => {
+      const frais = await preparerDonnees();
+      contexteMutable.jeu = frais.jeu;
+      contexteMutable.rapport = frais.rapport;
+      contexteMutable.source = frais.source;
+    },
+  };
+  const app = creerApp(contexteMutable);
   app.listen(config.port, () => {
-    console.log(`[STOCK-IA] API démarrée sur http://localhost:${config.port} (source : ${contexte.source}).`);
-    console.log(`[STOCK-IA] Date des données : ${contexte.jeu.dateDonnees || 'non disponible'}.`);
+    console.log(`[STOCK-IA] API démarrée sur http://localhost:${config.port} (source : ${contexteMutable.source}).`);
+    console.log(`[STOCK-IA] Date des données : ${contexteMutable.jeu.dateDonnees || 'non disponible'}.`);
     console.log("[STOCK-IA] Aucune recommandation n'est exécutée sans validation humaine (F7).");
   });
 }

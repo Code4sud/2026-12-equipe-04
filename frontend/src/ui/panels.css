@@ -1,0 +1,70 @@
+/* Panneaux Dashboard / Pilotage / Controle (wireframes Main, Pilotage, Controle).
+   Jetons uniquement. */
+
+.successText {
+  color: var(--success);
+  font-size: var(--fs-caption);
+}
+
+.kpiRowGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.splitRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.span7 {
+  flex: 7 1 560px;
+  min-width: 0;
+}
+.span5 {
+  flex: 5 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.svgChart {
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  display: block;
+}
+
+.metricRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: var(--fs-table);
+  color: var(--text);
+}
+
+.prevHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+/* Carte à contenu empilé (Prévision de consommation). */
+.stackGroup {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}

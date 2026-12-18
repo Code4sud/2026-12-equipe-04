@@ -53,6 +53,73 @@ export function decouperLigne(ligne: string, separateur = ';'): string[] {
   return champs.map((c) => c.trim());
 }
 
+export interface EnregistrementCsv {
+  champs: string[];
+  /** Numéro de la ligne (1-based) où l'enregistrement COMMENCE. */
+  numero: number;
+}
+
+/**
+ * Découpage en enregistrements selon RFC 4180 : un champ entre guillemets peut
+ * contenir le séparateur ET des retours à la ligne. Un découpage par ligne
+ * naïve couperait en deux une désignation multiligne (constaté sur le jeu réel).
+ */
+export function lireEnregistrements(contenu: string, separateur = ';'): EnregistrementCsv[] {
+  const texte = contenu.replace(/^\uFEFF/, '');
+  const enregistrements: EnregistrementCsv[] = [];
+  let champs: string[] = [];
+  let courant = '';
+  let dansGuillemets = false;
+  let ligne = 1;
+  let ligneDebut = 1;
+  let enCours = false;
+
+  const pousserEnregistrement = (): void => {
+    if (!enCours && courant.length === 0 && champs.length === 0) return;
+    enregistrements.push({ champs: [...champs, courant.trim()], numero: ligneDebut });
+    champs = [];
+    courant = '';
+    enCours = false;
+  };
+
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i]!;
+    if (c === '"') {
+      if (dansGuillemets && texte[i + 1] === '"') {
+        courant += '"';
+        i++;
+      } else dansGuillemets = !dansGuillemets;
+      enCours = true;
+      continue;
+    }
+    if (!dansGuillemets && c === separateur) {
+      champs.push(courant.trim());
+      courant = '';
+      enCours = true;
+      continue;
+    }
+    if (c === '\n' || c === '\r') {
+      const saut = c === '\r' && texte[i + 1] === '\n' ? 2 : 1;
+      if (dansGuillemets) {
+        // Retour à la ligne INTERNE à un champ cité : conservé, la ligne compte.
+        courant += '\n';
+        i += saut - 1;
+        ligne++;
+        continue;
+      }
+      i += saut - 1;
+      pousserEnregistrement();
+      ligne++;
+      ligneDebut = ligne;
+      continue;
+    }
+    courant += c;
+    enCours = true;
+  }
+  pousserEnregistrement();
+  return enregistrements;
+}
+
 /**
  * Lecture complète d'un fichier CSV : lignes normalisées + numéros de ligne
  * sources (1-based dans le fichier, en comptant l'en-tête comme ligne 1) pour
@@ -60,17 +127,19 @@ export function decouperLigne(ligne: string, separateur = ';'): string[] {
  */
 export function lireCsv(chemin: string, fichier: NomFichier): LigneCsv[] {
   const contenu = readFileSync(chemin, 'utf-8').replace(/^\uFEFF/, '');
-  const lignes = contenu.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lignes.length === 0) return [];
-  const entetes = decouperLigne(lignes[0]!).map(normaliserEntete);
+  const enregistrements = lireEnregistrements(contenu).filter((e) =>
+    e.champs.some((c) => c.length > 0)
+  );
+  if (enregistrements.length === 0) return [];
+  const entetes = enregistrements[0]!.champs.map(normaliserEntete);
   const resultat: LigneCsv[] = [];
-  for (let i = 1; i < lignes.length; i++) {
-    const champs = decouperLigne(lignes[i]!);
+  for (let i = 1; i < enregistrements.length; i++) {
+    const enr = enregistrements[i]!;
     const valeurs: Record<string, string> = {};
     entetes.forEach((e, idx) => {
-      valeurs[e] = champs[idx] ?? '';
+      valeurs[e] = enr.champs[idx] ?? '';
     });
-    resultat.push({ fichier, numero: i + 1, valeurs });
+    resultat.push({ fichier, numero: enr.numero, valeurs });
   }
   return resultat;
 }

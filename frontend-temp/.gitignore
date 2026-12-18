@@ -1,0 +1,4 @@
+# Dépendances et artefacts de build
+node_modules/
+dist/
+*.tsbuildinfo

@@ -6,5 +6,13 @@
   "stack": ["HTML", "JavaScript"],
   "demo": "",
   "video": "",
-  "captures": []
+  "captures": [
+    "captures/01-tableau-de-bord.png",
+    "captures/02-cascade-recherche.png",
+    "captures/03-cascade-resultat.png",
+    "captures/04-previsions.png",
+    "captures/05-dormants.png",
+    "captures/06-validation-depot.png",
+    "captures/07-assistant.png"
+  ]
 }

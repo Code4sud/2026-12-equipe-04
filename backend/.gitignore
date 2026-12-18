@@ -3,6 +3,9 @@ dist/
 .env
 *.log
 
+# Journal de corrections et lot corrigé : artefacts locaux, jamais commités.
+corrections/
+
 # Les CSV du sujet ne sont JAMAIS commités (dépôt public) ;
 # seul le README qui décrit le dossier est versionné.
 data/*
