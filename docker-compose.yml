@@ -39,12 +39,17 @@ services:
       CORS_ORIGIN: http://localhost:8080
       DATA_SOURCE: auto
       FALLBACK_DATE_DONNEES: "2026-12-15"
-      # IA (règle 3) : Oreus Inference API uniquement. Ces valeurs viennent du
-      # .env de l'hôte ; sans elles, l'assistant répond en reformulation locale.
-      OREUS_API_KEY: ${OREUS_API_KEY:-}
-      OREUS_MODEL: ${OREUS_MODEL:-}
-      OREUS_API_BASE: ${OREUS_API_BASE:-https://app.oreus.ai/api/v1/external/inference}
-      OREUS_EXTRA_AI_TOKEN: ${OREUS_EXTRA_AI_TOKEN:-false}
+    # IA (règle 3) : Oreus Inference API uniquement.
+    # Les valeurs OREUS_* viennent du fichier `backend/.env` de la machine
+    # (jamais commité). Compose les injecte via `env_file` ; les variables
+    # `environment` ci-dessus gardent la priorité et surchargent le reste
+    # (DATABASE_URL pointe vers le service db du compose, pas vers localhost).
+    # OREUS_AGENT (nom lisible ou id, ex. StockIA) bascule en mode agent : ses
+    # instructions sont côté Oreus, aucun message `system` n'est envoyé.
+    # Sans clé, l'assistant répond en reformulation locale déterministe.
+    env_file:
+      - path: ./backend/.env
+        required: false
     volumes:
       # Les CSV du sujet ne sont JAMAIS commités : les monter ici à la volée.
       - ./backend/data:/app/data:ro
