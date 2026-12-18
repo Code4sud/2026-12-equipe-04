@@ -21,6 +21,7 @@
  */
 
 import { Grandeur } from '../domain/types.js';
+import { PROMPT_SYSTEME } from './prompt.js';
 
 /** Bloc de résultat calculé, seule matière envoyée au rédacteur. */
 export interface BlocCalcule {
@@ -98,25 +99,15 @@ export function lireConfigOreus(env: NodeJS.ProcessEnv = process.env): ConfigOre
   };
 }
 
-/** Messages envoyés au rédacteur : consigne stricte, bloc calculé, rien d'autre. */
+/** Messages envoyés au rédacteur : consigne système unique (prompt.ts) et bloc
+ *  calculé, rien d'autre. La consigne vit dans `prompt.ts` pour être recopiée
+ *  telle quelle dans un agent Oreus sans divergence avec le code. */
 export function construireMessages(
   question: string,
   bloc: BlocCalcule
 ): Array<{ role: 'system' | 'user'; content: string }> {
   return [
-    {
-      role: 'system',
-      content:
-        "Tu es le rédacteur de STOCK-IA, assistant d'approvisionnement des garages du ministère de l'Intérieur. " +
-        'Tu reformules en français courant des résultats QUI ONT DÉJÀ ÉTÉ CALCULÉS par le moteur déterministe. ' +
-        'RÈGLES ABSOLUES :\n' +
-        "1. N'ajoute AUCUN chiffre, AUCUNE estimation, AUCUN arrondi absent du bloc fourni : seuls les chiffres du bloc sont autorisés.\n" +
-        '2. Ne calcule rien : ni somme, ni soustraction, ni conversion. Reprends tels quels les valeurs du bloc.\n' +
-        '3. Mentionne la date des données dans la réponse.\n' +
-        '4. Si une grandeur est annoncée « non calculable », dis-le sans la remplacer par une valeur approchée.\n' +
-        '5. Réponds en français, sur un ton professionnel, en 3 phrases au plus.\n' +
-        '6. Aucune action : tu expliques, tu ne valides, ne commandes et ne transfères rien.',
-    },
+    { role: 'system', content: PROMPT_SYSTEME },
     {
       role: 'user',
       content: `Question de l'utilisateur : ${question}\n\nRésultats calculés (seule source autorisée) :\n${JSON.stringify(bloc, null, 2)}`,

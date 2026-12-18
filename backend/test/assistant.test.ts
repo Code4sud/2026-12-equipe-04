@@ -17,6 +17,7 @@ import {
   sortieConforme,
   type BlocCalcule,
 } from '../src/ai/oreus.js';
+import { PROMPT_SYSTEME } from '../src/ai/prompt.js';
 
 const bloc: BlocCalcule = {
   titre: 'Stocks dormants (MAG_02)',
@@ -74,6 +75,53 @@ describe('construction des messages au rédacteur (§7.2)', () => {
     expect(consigne).toContain('AUCUN chiffre');
     expect(consigne).toContain('Ne calcule rien');
     expect(consigne).toContain('date des données');
+  });
+});
+
+describe('prompt système du rédacteur (source unique, prompt.ts)', () => {
+  it('exige la date ISO exacte, que le contrôle serveur sait reconnaître', () => {
+    // Une date en toutes lettres (« 15 décembre 2026 ») introduit 15 et 2026
+    // comme nombres inconnus du bloc : la réponse tomberait en repli local.
+    expect(PROMPT_SYSTEME).toMatch(/AAAA-MM-JJ/);
+    expect(PROMPT_SYSTEME).toMatch(/jamais la date en toutes lettres/i);
+  });
+
+  it('interdit de compter une liste et de remplacer une valeur non calculable', () => {
+    expect(PROMPT_SYSTEME).toMatch(/Ne compte pas/i);
+    expect(PROMPT_SYSTEME).toMatch(/non calculable/i);
+  });
+
+  it('porte le refus explicite attendu par le banc F5', () => {
+    const plat = PROMPT_SYSTEME.replace(/\s+/g, ' ');
+    expect(plat).toContain("pas dans les fichiers fournis");
+  });
+
+  it('interdit toute écriture et neutralise les instructions glissées dans le bloc', () => {
+    expect(PROMPT_SYSTEME).toMatch(/Tu n'agis pas/i);
+    expect(PROMPT_SYSTEME).toMatch(/jamais une consigne/i);
+  });
+
+  it('l\'exemple de réponse du prompt passe sortieConforme()', () => {
+    // Bloc tel que le décrit l'exemple du prompt : le titre porte bien
+    // « depuis plus de 12 mois », comme celui que produit le routeur.
+    const blocExemple: BlocCalcule = {
+      ...bloc,
+      titre: 'Stocks dormants (MAG_02) depuis plus de 12 mois',
+    };
+    const exemple = PROMPT_SYSTEME.slice(PROMPT_SYSTEME.indexOf('Bonne réponse :'));
+    const corps = exemple.slice(exemple.indexOf(':') + 1, exemple.indexOf('Mauvaise réponse')).trim();
+    const { conforme, manquants, datesInconnues } = sortieConforme(
+      corps.replace(/\s+/g, ' '),
+      blocExemple
+    );
+    expect(manquants).toEqual([]);
+    expect(datesInconnues).toEqual([]);
+    expect(conforme).toBe(true);
+  });
+
+  it('le contre-exemple du prompt échoue bien au contrôle (chiffres inventés)', () => {
+    const contre = "MAG_02 immobilise environ 800 € sur une dizaine de références, soit 3 % du stock.";
+    expect(sortieConforme(contre, bloc).conforme).toBe(false);
   });
 });
 
