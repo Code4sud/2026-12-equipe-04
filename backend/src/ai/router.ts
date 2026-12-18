@@ -40,7 +40,9 @@ type Intention =
   | 'previsions'
   | 'cascade'
   | 'recherche'
-  | 'hors_perimetre';
+  /** Aucune intention calculatoire reconnue : la question part au rédacteur
+   *  Oreus (qui a ses propres consignes) au lieu d'un refus mécanique. */
+  | 'libre';
 
 const sansAccents = (s: string): string =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -79,12 +81,6 @@ export function identifierIntention(question: QuestionAssistant): IntentionDetec
   const categorie = extraireCategorie(q);
   const limite = extraireLimite(q);
 
-  // Ancre métier obligatoire : sans elle, c'est hors périmètre, même si un mot
-  // ambigu (« prix ») pourrait faire croire à une comparaison fournisseurs.
-  if (!estDansLePerimetre(q, question.texte)) {
-    return { intention: 'hors_perimetre', idMagasin: magasinTrouve, categorie, limite };
-  }
-
   if (guard(['dort', 'dormant', 'immobilise', 'argent', 'inactif', 'surstock'])) {
     return { intention: 'dormants', idMagasin: magasinTrouve, categorie, limite };
   }
@@ -109,7 +105,8 @@ export function identifierIntention(question: QuestionAssistant): IntentionDetec
   if (guard(['trouve', 'recherche', 'piece', 'reference', 'equivalent', 'compatible'])) {
     return { intention: 'recherche', idMagasin: magasinTrouve, categorie, limite };
   }
-  return { intention: 'hors_perimetre', idMagasin: magasinTrouve, categorie, limite };
+  // Aucun mot-clé calculatoire : question libre, traitée par le rédacteur.
+  return { intention: 'libre', idMagasin: magasinTrouve, categorie, limite };
 }
 
 function extraireMagasin(q: string): string | null {
@@ -139,39 +136,11 @@ export function extraireLimite(q: string): number | null {
 }
 
 /**
- * Ancrage métier (§7.2) : une question qui ne parle ni des stocks, ni des
- * magasins, ni des pièces/fournisseurs du référentiel est HORS PÉRIMÈTRE,
- * même si elle contient un mot ambigu comme « prix ». Le système préfère dire
- * « pas dans les fichiers fournis » à répondre à côté (aucune estimation).
- */
-const ANCRES_FORTS = [
-  'stock', 'stocks', 'magasin', 'magasins', 'piece', 'pieces', 'reference', 'references',
-  'fournisseur', 'fournisseurs', 'rupture', 'ruptures', 'dormant', 'dormants', 'dort', 'dors',
-  'immobilise', 'immobilisee', 'transfert', 'transferts', 'mutualis', 'cession', 'cessible',
-  'prevision', 'previsions', 'prevoir', 'consommation', 'alerte', 'alertes',
-  'equivalent', 'equivalents', 'equivalence', 'compatible', 'compatibles',
-  'vehicule', 'vehicules', 'auto', 'moto', 'atelier', 'cascade', 'approvisionnement',
-  'couverture', 'seuil', 'frein', 'freins', 'filtre', 'filtres', 'batterie', 'batteries',
-  'pneu', 'pneus', 'plaque', 'plaquettes', 'disque', 'amortisseur', 'pmp', 'catalogue',
-];
-const ANCRES_FAIBLES = [
-  'prix', 'cher', 'combien', 'offre', 'offres', 'achat', 'acheter', 'commande', 'commandes',
-  'argent', 'delai', 'mois', 'jour', 'jours', 'quantite',
-];
-/** Un identifiant du référentiel mentionné tel quel (PLAQ-AV-207, MAG_01, FOUR_02). */
-const MOTIF_IDENTIFIANT = /\b[A-Z]{2,}-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/;
-
-function estDansLePerimetre(q: string, brut: string): boolean {
-  if (MOTIF_IDENTIFIANT.test(brut)) return true;
-  if (ANCRES_FORTS.some((m) => q.includes(m))) return true;
-  // Deux ancrages faibles au plus peuvent faire illusion : un seul ne suffit pas.
-  return new Set(ANCRES_FAIBLES.filter((m) => q.includes(m))).size >= 2;
-}
-
-/**
  * Traitement complet d'une question : appel des moteurs déterministes puis
  * reformulation. La réponse contient TOUJOURS chiffres, calcul, sources et
- * date des données (§7.2) ; hors périmètre → refus explicite, jamais d'estimation.
+ * date des données (§7.2). Une question sans intention calculatoire reconnue
+ * ('libre') part au rédacteur Oreus, qui applique ses propres consignes de
+ * périmètre : plus de refus mécanique sur un mot-clé manquant.
  */
 export async function traiterQuestion(
   jeu: JeuDonnees,
@@ -181,20 +150,36 @@ export async function traiterQuestion(
   const { intention, idMagasin, categorie, limite } = identifierIntention(question);
   const idx = indexerJeu(jeu);
 
-  if (intention === 'hors_perimetre' || jeu.pieces.length === 0) {
+  if (jeu.pieces.length === 0) {
     return {
       reponse:
-        "Cette donnée n'est pas dans les fichiers fournis. Je ne peux pas estimer : reformulez avec une demande portant sur les stocks, mouvements, équivalences, fournisseurs ou magasins du référentiel.",
-      titre: 'Question hors périmètre',
+        "Cette donnée n'est pas dans les fichiers fournis : le jeu de données est vide.",
+      titre: 'Jeu de données vide',
       chiffres: [],
       calcul: [],
       sources: [],
       dateDonnees: jeu.dateDonnees,
-      refus: 'Question hors périmètre ou jeu de données vide.',
-      // Aucun contenu n'est envoyé au LLM sur un refus (§7.2) : réponse
-      // 100 % déterministe, explicitement refusée, jamais d'estimation.
+      refus: 'Jeu de données vide.',
       iaUtilisee: false,
       iaCible: clientOreus.cible(),
+    };
+  }
+
+  // Aucune intention calculatoire reconnue : la question part telle quelle au
+  // rédacteur (agent Oreus), qui applique ses propres consignes de périmètre.
+  // Plus de refus mécanique fondé sur un mot-clé manquant.
+  if (intention === 'libre') {
+    const libre = await clientOreus.repondre(question.texte);
+    return {
+      reponse: libre.texte,
+      titre: 'Assistant',
+      chiffres: [],
+      calcul: [],
+      sources: [],
+      dateDonnees: jeu.dateDonnees,
+      iaUtilisee: libre.viaLLM,
+      iaCible: clientOreus.cible(),
+      iaRaisonRepli: libre.raisonRepli ?? null,
     };
   }
 
@@ -252,9 +237,9 @@ export async function traiterQuestion(
     return limite ? out.slice(0, limite) : out;
   };
 
-  // Référence introuvable en cascade : refus explicite plutôt qu'un repli sur
-  // `jeu.pieces[0]`, qui faisait répondre sur une pièce sans rapport.
-  let refusCascade: string | null = null;
+  // Passe en question libre quand l'intention calculatoire échoue faute de
+  // donnée (ex. cascade sur une pièce absente du référentiel).
+  let intentionLibre = false;
 
   const bloc = ((): BlocCalcule => {
     switch (intention) {
@@ -383,18 +368,12 @@ export async function traiterQuestion(
         const trouvee = rechercherPieces(jeu, question.texte).filter(
           (o) => !categorie || o.categorie === categorie
         )[0];
-        // Aucune pièce reconnue : on refuse plutôt que de lancer la cascade sur
-        // `jeu.pieces[0]` (n'importe quelle pièce du référentiel), ce qui
-        // produisait une réponse juste mais sans rapport avec la question.
+        // Aucune pièce reconnue : la question n'est pas calculable. On ne
+        // lance PAS la cascade sur `jeu.pieces[0]` ; la question part au
+        // rédacteur, qui répond selon ses consignes.
         if (!trouvee) {
-          refusCascade = `Aucune référence du référentiel ne correspond à « ${question.texte} ». Précisez une référence, une désignation ou un véhicule compatible.`;
-          return {
-            titre: 'Référence introuvable',
-            chiffres: [],
-            calcul: [],
-            sources: [],
-            dateDonnees: jeu.dateDonnees,
-          };
+          intentionLibre = true;
+          return { titre: '', chiffres: [], calcul: [], sources: [], dateDonnees: jeu.dateDonnees };
         }
         const resultat = executerCascade(jeu, {
           idMagasin: magasin,
@@ -433,19 +412,20 @@ export async function traiterQuestion(
     }
   })();
 
-  // Référence introuvable : refus explicite, jamais d'estimation ni de pièce
-  // de repli. Aucun contenu n'est envoyé au rédacteur sur un refus (§7.2).
-  if (refusCascade) {
+  // L'intention calculatoire a échoué faute de donnée : la question part au
+  // rédacteur plutôt que d'opposer un refus mécanique.
+  if (intentionLibre) {
+    const libre = await clientOreus.repondre(question.texte);
     return {
-      reponse: refusCascade,
-      titre: 'Référence introuvable',
+      reponse: libre.texte,
+      titre: 'Assistant',
       chiffres: [],
       calcul: [],
       sources: [],
       dateDonnees: jeu.dateDonnees,
-      refus: refusCascade,
-      iaUtilisee: false,
+      iaUtilisee: libre.viaLLM,
       iaCible: clientOreus.cible(),
+      iaRaisonRepli: libre.raisonRepli ?? null,
     };
   }
 

@@ -83,9 +83,9 @@ describe('routage d\'intention (cahier des charges F5)', () => {
     expect(r.intention).toBe('dormants');
   });
 
-  it('une question hors périmètre est refusée, même avec le mot « prix »', () => {
-    const r = identifierIntention({ texte: 'Quel est le prix actuel de l\'or et la guerre de Cent Ans ?' });
-    expect(r.intention).toBe('hors_perimetre');
+  it('sans mot-clé métier, la question est « libre » (envoyée au rédacteur)', () => {
+    const r = identifierIntention({ texte: 'Comment compléter la commande ?' });
+    expect(r.intention).toBe('libre');
   });
 });
 
@@ -159,26 +159,27 @@ describe('réponse du routeur : traçabilité et repli', () => {
     expect(r.dateDonnees).toBeTruthy();
   });
 
-  it('refuse hors périmètre sans jamais appeler le LLM', async () => {
+  it('une question sans intention calculatoire part au rédacteur (repli local sans clé)', async () => {
+    // Sans clé Oreus, le rédacteur retombe sur le message de repli, sans chiffre.
     const client = creerClientOreus({} as NodeJS.ProcessEnv);
-    const r = await traiterQuestion(jeu, client, { texte: 'Quelle est la météo à Marseille ?' });
-    expect(r.refus).toBeTruthy();
+    const r = await traiterQuestion(jeu, client, { texte: 'Comment compléter la commande ?' });
     expect(r.iaUtilisee).toBe(false);
     expect(r.chiffres).toHaveLength(0);
+    expect(r.reponse.length).toBeGreaterThan(0);
   });
 
-  it('cascade sur une référence introuvable : refus explicite, pas de pièce arbitraire', async () => {
+  it('cascade sur une référence introuvable : pas de pièce arbitraire, question passée au rédacteur', async () => {
     const client = creerClientOreus({} as NodeJS.ProcessEnv);
-    // Question dans le périmètre (« cascade ») mais référence inconnue du
-    // référentiel : auparavant le routeur retombait sur jeu.pieces[0].
+    // Référence inconnue du référentiel : le routeur ne retombe plus sur
+    // jeu.pieces[0] ; la question part au rédacteur (ici sans clé → repli).
     const r = await traiterQuestion(jeu, client, {
       texte: 'Lance une cascade pour la reference ZZZZ-99999',
     });
-    expect(r.refus).toBeTruthy();
-    expect(r.titre).toBe('Référence introuvable');
+    expect(r.titre).toBe('Assistant');
     expect(r.chiffres).toHaveLength(0);
     expect(r.calcul).toHaveLength(0);
     expect(r.iaUtilisee).toBe(false);
+    expect(r.reponse.length).toBeGreaterThan(0);
   });
 
   it('le texte de repli reste borné même avec 188 références dormantes', async () => {

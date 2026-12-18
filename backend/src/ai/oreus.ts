@@ -73,6 +73,13 @@ export interface ClientOreus {
    * le bloc, et tout écart rend la reformulation locale déterministe.
    */
   reformuler(question: string, bloc: BlocCalcule): Promise<ResultatReformulation>;
+  /**
+   * Question libre : aucun calcul déterministe ne correspond, la question part
+   * telle quelle au rédacteur (agent Oreus ou modèle). Aucun chiffre n'est
+   * vérifiable ici : la consigne système du rédacteur fait garde-fou, et une
+   * erreur retombe sur un message de repli sans chiffre.
+   */
+  repondre(question: string): Promise<ResultatReformulation>;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -414,6 +421,74 @@ export async function appelerChatCompletions(
   return { ok: true, texte: texte.trim() };
 }
 
+/**
+ * Question libre, sans bloc calculé : elle part telle quelle au rédacteur.
+ * En mode agent, la consigne de périmètre de l'agent s'applique, donc ce
+ * chemin ne contourne pas le hors-périmètre de la plateforme. En mode modèle,
+ * la consigne système de `prompt.ts` reste envoyée (elle exige un refus sans
+ * chiffre hors périmètre).
+ */
+export async function appelerQuestionLibre(
+  config: ConfigOreus,
+  question: string
+): Promise<IssueChat> {
+  if (!config.cleApi || !config.modele) {
+    return { ok: false, raison: 'Configuration Oreus incomplète (clé ou modèle manquant).' };
+  }
+  const mode: ModeOreus = config.agent ? 'agent' : 'modele';
+  const modele = await resoudreModeleOreus(config);
+  if (!modele.ok) return { ok: false, raison: modele.raison, definitive: true };
+
+  // En mode agent : un seul message utilisateur. En mode modèle : la consigne
+  // système complète (prompt.ts) garde le cadre anti-hallucination.
+  const messages: Array<{ role: 'system' | 'user'; content: string }> =
+    mode === 'agent'
+      ? [{ role: 'user', content: question }]
+      : [
+          { role: 'system', content: PROMPT_SYSTEME },
+          { role: 'user', content: question },
+        ];
+
+  const corps: RequeteChat = {
+    model: modele.modele,
+    messages,
+    temperature: 0.2,
+    stream: false,
+  };
+  const entetes: Record<string, string> = {
+    'content-type': 'application/json',
+    authorization: `Bearer ${config.cleApi}`,
+  };
+  if (config.extraAiToken) entetes['x-oreus-allow-extra-ai-token'] = 'true';
+
+  const reponse = await fetch(`${config.base.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: entetes,
+    body: JSON.stringify(corps),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!reponse.ok) {
+    let motif = `HTTP ${reponse.status}`;
+    try {
+      const corpsErreur = (await reponse.json()) as ReponseChat;
+      const message = corpsErreur.error?.message ?? corpsErreur.message ?? '';
+      if (message) motif = `${motif} : ${message}`.slice(0, 240);
+    } catch {
+      /* non JSON */
+    }
+    return { ok: false, raison: motif };
+  }
+  const donnees = (await reponse.json()) as ReponseChat;
+  const texte = donnees.choices?.[0]?.message?.content;
+  if (typeof texte !== 'string' || texte.trim().length === 0) {
+    return { ok: false, raison: 'Réponse Oreus vide.' };
+  }
+  if (EST_PANNE_FOURNISSEUR.test(texte.trim())) {
+    return { ok: false, raison: 'Panne fournisseur Oreus (model provider request failed).' };
+  }
+  return { ok: true, texte: texte.trim() };
+}
+
 export function creerClientOreus(
   env: NodeJS.ProcessEnv = process.env,
   options: { cooldownMs?: number; maintenant?: () => number } = {}
@@ -501,6 +576,43 @@ export function creerClientOreus(
           viaLLM: false,
           raisonRepli: `Appel Oreus en échec (${(e as Error).message}) : rédaction locale.`,
         };
+      }
+    },
+    async repondre(question: string): Promise<ResultatReformulation> {
+      const repli = {
+        texte:
+          "Je ne peux pas répondre à cette question : aucun calcul ne correspond " +
+          "dans les fichiers fournis. Précisez une pièce, un magasin ou une alerte.",
+        viaLLM: false,
+        raisonRepli: null as string | null,
+      };
+      if (!configure) {
+        return { ...repli, raisonRepli: 'Oreus non configuré : aucune réponse libre.' };
+      }
+      const cle = `libre::${question}`;
+      const enCache = cacheReformulations.get(cle);
+      if (enCache !== undefined) return { texte: enCache, viaLLM: true, raisonRepli: null };
+      const instant = maintenant();
+      if (instant < coupeJusquA) {
+        return {
+          ...repli,
+          raisonRepli: `Coupe-circuit Oreus actif encore ${Math.ceil((coupeJusquA - instant) / 1000)} s (${motifCoupe}).`,
+        };
+      }
+      try {
+        // Aucun bloc calculé : la question part telle quelle au rédacteur.
+        const issue = await appelerQuestionLibre(config, question);
+        if (!issue.ok) {
+          if (issue.definitive) {
+            coupeJusquA = maintenant() + cooldownMs;
+            motifCoupe = issue.raison;
+          }
+          return { ...repli, raisonRepli: issue.raison };
+        }
+        cacheReformulations.set(cle, issue.texte);
+        return { texte: issue.texte, viaLLM: true, raisonRepli: null };
+      } catch (e) {
+        return { ...repli, raisonRepli: `Appel Oreus en échec (${(e as Error).message}).` };
       }
     },
   };
