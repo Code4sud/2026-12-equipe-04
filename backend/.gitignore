@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.log
+
+# Les CSV du sujet ne sont JAMAIS commités (dépôt public) ;
+# seul le README qui décrit le dossier est versionné.
+data/*
+!data/README.md

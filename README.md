@@ -4,13 +4,26 @@ Projet de l'équipe 04, réalisé pendant le hackathon (L'Épopée, Marseille, 1
 
 ## Le projet
 
-_Deux ou trois phrases : le problème, la solution, pour qui._
+STOCK-IA : approvisionnement mutualisé des pièces détachées auto et moto des garages du ministère de l'Intérieur. Une cascade d'approvisionnement en 3 niveaux (stock local → mutualisation entre magasins → fournisseurs), des alertes de rupture, des stocks dormants valorisés et un assistant en français qui n'invente aucun chiffre. Décision toujours soumise à validation humaine.
 
 ## Lancer le projet
 
+Docker uniquement, aucune clé requise : sans clé Oreus, l'assistant répond en rédaction locale déterministe.
+
 ```bash
-# Comment installer et démarrer, en 5 lignes maximum
+docker compose up -d --build     # PostgreSQL + API + front + ingress nginx
+# → http://localhost:8080 (front) · http://localhost:8080/api/health
 ```
+
+Aucun `.env` n'est nécessaire : l'API lit le **jeu de démonstration fictif**
+généré à la volée si les 5 CSV du sujet ne sont pas présents dans `backend/data/`.
+Pour brancher les vraies données : déposez les CSV dans `backend/data/`, puis
+`docker compose exec api node dist/scripts/import-csv.js`. Pour activer le
+rédacteur LLM Oreus : renseignez `OREUS_API_KEY` et `OREUS_MODEL` dans un
+fichier `.env` à la racine (voir `backend/.env.example`), puis relancez.
+
+Le détail (API, architecture, qualité des données, variables) est dans
+[`backend/README.md`](backend/README.md).
 
 ## Publier sur le site du hackathon
 
