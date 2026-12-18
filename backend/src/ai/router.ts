@@ -22,6 +22,7 @@ import {
   couvertureJours,
   valeurImmobilisee,
   arrondi2,
+  stockDisponible,
 } from '../domain/rules.js';
 import { rechercherPieces, resoudreEquivalences, tokensSignificatifs, normaliserLibelle } from '../domain/refs.js';
 import { indexerJeu } from '../domain/index.js';
@@ -40,6 +41,8 @@ type Intention =
   | 'previsions'
   | 'cascade'
   | 'recherche'
+  /** Stock disponible d'une famille de pièces (batteries, filtres, pneus…). */
+  | 'stock'
   /** Aucune intention calculatoire reconnue : la question part au rédacteur
    *  Oreus (qui a ses propres consignes) au lieu d'un refus mécanique. */
   | 'libre';
@@ -101,6 +104,16 @@ export function identifierIntention(question: QuestionAssistant): IntentionDetec
   }
   if (guard(['cascade', 'commander ou transfert', 'approvisionner', 'besoin de'])) {
     return { intention: 'cascade', idMagasin: magasinTrouve, categorie, limite };
+  }
+  // « Combien de batteries en stock ? », « Quel est le stock de pneus ? »,
+  // « Combien de plaquettes avons-nous ? » : la question porte sur les
+  // QUANTITÉS détenues, pas sur une rupture ou une recherche de référence.
+  // Placée après les intentions spécialisées (rupture, dormant, transfert…)
+  // pour ne pas les détourner.
+  if (
+    guard(['stock', 'combien', 'quantite', 'disponible', 'avons', 'avons-nous', 'detenons', 'en reserve', 'reste'])
+  ) {
+    return { intention: 'stock', idMagasin: magasinTrouve, categorie, limite };
   }
   if (guard(['trouve', 'recherche', 'piece', 'reference', 'equivalent', 'compatible'])) {
     return { intention: 'recherche', idMagasin: magasinTrouve, categorie, limite };
@@ -243,6 +256,69 @@ export async function traiterQuestion(
 
   const bloc = ((): BlocCalcule => {
     switch (intention) {
+      case 'stock': {
+        // Stock disponible = stockPhysique − stockReserve (§5.1), par référence
+        // et par magasin. Filtre : mots de la question (batteries, pneus…),
+        // catégorie (moto/auto) et magasin demandé.
+        const lignes = jeu.stocks
+          .filter((s) => !idMagasin || s.idMagasin === idMagasin)
+          .map((s) => {
+            const p = idx.piece(s.idPiece);
+            return {
+              idMagasin: s.idMagasin,
+              idPiece: s.idPiece,
+              designation: p?.designation ?? s.idPiece,
+              categorie: p?.categorie ?? 'AUTO',
+              disponible: stockDisponible(s.stockPhysique, s.stockReserve),
+              physique: s.stockPhysique,
+              reserve: s.stockReserve,
+              pmpEuro: s.pmpEuro,
+            };
+          })
+          .filter((l) => !categorie || l.categorie === categorie);
+
+        // Filtre texte : même logique stricte puis souple que les autres
+        // intentions, mais appliquée à la désignation de la pièce.
+        const avecMots = (list: typeof lignes): typeof lignes => {
+          if (motsQuestion.length === 0) return list;
+          const strict = list.filter(
+            (l) => nombreTrouves(motsQuestion, l.idPiece, l.designation) === motsQuestion.length
+          );
+          if (strict.length > 0) return strict;
+          const seuil = Math.max(1, Math.ceil(motsQuestion.length * 0.6));
+          const souple = list.filter(
+            (l) => nombreTrouves(motsQuestion, l.idPiece, l.designation) >= seuil
+          );
+          return souple.length > 0 ? souple : list;
+        };
+
+        const retenues = avecMots(lignes);
+        const avecStock = retenues.filter((l) => l.disponible > 0);
+        const quantiteTotale = avecStock.reduce((a, l) => a + l.disponible, 0);
+        const valeurTotale = arrondi2(avecStock.reduce((a, l) => a + l.disponible * l.pmpEuro, 0));
+        const affichees = (limite ? avecStock.slice(0, limite) : avecStock.slice(0, 8));
+
+        return {
+          titre: `Stock disponible${idMagasin ? ` (${idMagasin})` : ' (tous magasins)'}`,
+          chiffres: [
+            { libelle: 'Quantité disponible totale', valeur: `${quantiteTotale} unités` },
+            { libelle: 'Valeur du stock disponible', valeur: `${valeurTotale.toFixed(2)} €` },
+            ...affichees.map((l) => ({
+              libelle: `${l.idMagasin} · ${l.idPiece}`,
+              valeur: `${l.disponible} u. — ${l.designation}`,
+            })),
+          ],
+          calcul: [
+            'stockDisponible = stockPhysique − stockReserve (§5.1)',
+            ...affichees.slice(0, 3).map(
+              (l) => `${l.idMagasin} · ${l.idPiece} : ${l.physique} − ${l.reserve} = ${l.disponible}`
+            ),
+            `Valeur immobilisée = Σ (stockDisponible × PMP) = ${valeurTotale.toFixed(2)} €`,
+          ],
+          sources: [{ fichier: 'stocks_magasins.csv', lignes: [] }],
+          dateDonnees: jeu.dateDonnees,
+        };
+      }
       case 'dormants': {
         const dormants = filtrer(calculerDormants(jeu, 12, idMagasin));
         const valeurTotale = arrondi2(dormants.reduce((a, d) => a + d.valeurImmobilisee, 0));
